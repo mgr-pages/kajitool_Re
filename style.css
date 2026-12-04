@@ -510,8 +510,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 :root{
-  --css-ver:"d750e537";
-  --workshop-art:url("woodland-workshops.webp?v=d750e537");
+  --css-ver:"4991f2e1";
+  --workshop-art:url("woodland-workshops.webp?v=4991f2e1");
 }
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
@@ -690,8 +690,8 @@ button:disabled{cursor:default; box-shadow:none;}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=d750e537") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=d750e537") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=4991f2e1") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=4991f2e1") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -773,9 +773,9 @@ html:is(.pg-kaji,.pg-sew){
   min-height:100%;
   background:radial-gradient(ellipse at 50% 18%, #536b53, var(--room) 62%, var(--deep));
 }
-html.pg-kaji{--room-art:url("workshop-forge.webp?v=d750e537");}
+html.pg-kaji{--room-art:url("workshop-forge.webp?v=4991f2e1");}
 html.pg-sew{
-  --room-art:url("workshop-sewing.webp?v=d750e537");
+  --room-art:url("workshop-sewing.webp?v=4991f2e1");
   --bench:#4a385a; --bench-edge:#b39ac7; --plate:#ddc7e6;
 }
 :is(.pg-kaji,.pg-sew) .hdr{
