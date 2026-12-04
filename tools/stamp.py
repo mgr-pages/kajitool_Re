@@ -15,7 +15,8 @@ import hashlib, pathlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # 配布するファイル(どれか1つでも変われば印が変わる)。無いファイルは飛ばす(作っている途中のため)
-ASSETS = ['style.css', 'engine.js', 'mc-pool.js', 'mc-worker.js', 'gamelog.js', 'gear.js', 'ui.js', 'bg-motif.svg',
+ASSETS = ['style.css', 'engine.js', 'mc-pool.js', 'mc-worker.js', 'gamelog.js', 'gear.js', 'craft-ui.js', 'ui.js', 'bg-motif.svg', 'woodland-workshops.webp',
+          'workshop-forge.webp', 'workshop-sewing.webp',
           'top.js', 'bg-motif-sew.svg', 'sew.css', 'sew-recipes.js', 'sew-engine.js', 'sew-ai.js', 'sew-ui.js', 'sew-worker.js']
 PAGES = ['index.html', 'kaji.html', 'sew.html']
 VER_RE = r'V\d+\.\d+'
@@ -43,7 +44,8 @@ def main():
         p.write_text(s, encoding='utf-8')
     p = ROOT / 'style.css'
     s = p.read_text(encoding='utf-8')
-    s, n1 = re.subn(r'(url\("bg-motif(?:-sew)?\.svg)\?v=[0-9a-z]+"', lambda mm: f'{mm.group(1)}?v={ver}"', s)
+    css_ref = r'(url\("(?:%s))\?v=[0-9a-z]+"' % '|'.join(map(re.escape, assets))
+    s, n1 = re.subn(css_ref, lambda mm: f'{mm.group(1)}?v={ver}"', s)
     s, n2 = re.subn(r'(--css-ver:)"[0-9a-z]+"', lambda mm: f'{mm.group(1)}"{ver}"', s)
     if n1 == 0 or n2 == 0: raise SystemExit('style.css に印を付ける参照が見つかりません')
     p.write_text(s, encoding='utf-8')
