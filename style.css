@@ -33,6 +33,9 @@ input,select,button{font-family:inherit; -webkit-appearance:none; appearance:non
 .stat .val{font-size:16px; font-weight:800; font-variant-numeric:tabular-nums;}
 .stat.tap{cursor:pointer;}
 .stat.tap:active{background:#e6d5ae;}
+/* 今は直せない欄(品を選ぶ前・結果の入力中など)。押せない見た目にして、押しても何も起きない(画面の決まり) */
+.stat.off{opacity:.45; pointer-events:none;}
+.stat.off .edit{visibility:hidden;}
 /* 必殺の状態。チャージ・効果中は目立たせる。値は折り返さない(3つの欄は同じ幅なので、文言は4字まで) */
 .stat.hs .val{font-size:14px; white-space:nowrap;}
 .stat.hs.on{border-color:var(--ember); background:#fbe3c8;}
@@ -506,14 +509,14 @@ table.sk .cst{text-align:right; font-weight:700;}
 }
 /* 柄はページ全体の地(html)に敷く。body に敷いて background-attachment:fixed にすると、
    iPhone の Safari などで柄が出ないことがあるため、固定もしない(ページと一緒に流れる)。 */
-:root{--css-ver:"075eb3ce";}
+:root{--css-ver:"32d26ba5";}
 .ver{margin-top:12px; font-size:10.5px; color:var(--dim); text-align:right;}
 .ver b{color:var(--red);}   /* 表示中の見た目のファイルの版(tools/stamp.py が付け直す) */
 html{
   /* 地は全面同じ色。上部を明るくするグラデーションは、ページの高さで途切れて
      下の方だけ色が変わって見えたためやめた。 */
   background:
-    url("bg-motif.svg?v=075eb3ce") 0 0 / 900px 900px repeat,
+    url("bg-motif.svg?v=32d26ba5") 0 0 / 900px 900px repeat,
     var(--bg);
 }
 body{background:transparent;}
@@ -644,11 +647,12 @@ body{background:transparent;}
 /* =====================================================================
    商材の選択: 職人 ▶ 種類 ▶ 商材 の順にたどる画面
    ===================================================================== */
-/* 見出しの商材名。種類を小さく前に添え、長い名前は末尾を省く */
-.hdr-title .mat-sel{display:flex; align-items:baseline; gap:6px; text-align:left; cursor:pointer;
+/* 見出しの商材名。種類と特性(裁縫は布)を2段の小さな字で前に添え、品名に幅を空ける。長い名前は末尾を省く */
+.hdr-title .mat-sel{display:flex; align-items:center; gap:7px; text-align:left; cursor:pointer;
   overflow:hidden; white-space:nowrap;}
 .hdr-title .mat-sel:active{background-color:var(--sunk);}
-.mat-sel .ms-grp{font-size:11px; font-weight:700; color:var(--dim); flex:0 0 auto;}
+.mat-sel .ms-grp{display:flex; flex-direction:column; font-size:10px; line-height:1.12; font-weight:700;
+  color:var(--dim); flex:0 0 auto;}
 .mat-sel .ms-grp:empty{display:none;}
 .mat-sel .ms-name{overflow:hidden; text-overflow:ellipsis; min-width:0;}
 .pad.pick{min-height:50vh;}
@@ -684,7 +688,9 @@ body{background:transparent;}
 .pk-note{font-size:11px; color:var(--dim); margin-top:10px;}
 @media (min-width:760px){
   .pad.pick{width:520px; min-height:0;}
-  .mat-sel .ms-grp{font-size:13px;}
+  /* 広い画面は1行に並べる(「両手剣・たたき変化」) */
+  .mat-sel .ms-grp{flex-direction:row; font-size:13px; line-height:inherit;}
+  .mat-sel .ms-grp span+span::before{content:'・';}
 }
 
 /* =====================================================================
@@ -692,6 +698,13 @@ body{background:transparent;}
    ===================================================================== */
 /* 幅が狭い時は、素材・レシピの名前を優先する(小さな見出しを省く。トップへ戻るボタンの分だけ狭くなったため) */
 @media (max-width:359px){ .mat-sel .ms-grp{display:none;} }
+/* 360〜389px の幅では、見出しの行の余白を詰めて、品名(最大10字)を切らずに出す(2026-12-04 に全品を測って決めた) */
+@media (max-width:389px){
+  .hdr-title{gap:5px;}
+  .hdr-title .mat-sel{padding-left:8px; padding-right:21px; gap:5px;}
+  .hdr-title .hdr-reset{padding-left:8px; padding-right:8px;}
+  .hdr-title .hdr-home{width:34px;}
+}
 /* ヘッダーの左端: トップページへ戻る */
 .hdr-title .hdr-home{flex:0 0 auto; display:flex; align-items:center; justify-content:center;
   width:38px; height:36px; background:var(--panel); border:1px solid var(--line); border-radius:6px;
@@ -707,15 +720,14 @@ html.pg-top{background:var(--bg);}
 .top-hd{text-align:center; margin:12px 0 22px;}
 .top-title{margin:0; font-size:26px; font-weight:800; color:var(--text); letter-spacing:.08em;}
 .top-title::after{content:''; display:block; width:120px; margin:10px auto 0; border-bottom:3px double var(--ink);}
-.top-lead{margin:12px 0 0; color:var(--dim); font-size:14px;}
 .top-crafts{display:grid; gap:14px;}
 .craft{display:flex; align-items:center; gap:16px; padding:18px; min-height:112px;
   border-radius:14px; text-decoration:none; color:var(--text); border:1px solid rgba(198,172,116,.9);
   box-shadow:inset 0 1px 0 #fff, 0 2px 0 rgba(122,92,40,.28), 0 6px 14px rgba(74,52,24,.10);}
 .craft:active{transform:translateY(1px); box-shadow:inset 0 1px 0 #fff, 0 1px 0 rgba(122,92,40,.28);}
-.craft-kaji{background:url("bg-motif.svg?v=075eb3ce") 0 0 / 600px 600px repeat,
+.craft-kaji{background:url("bg-motif.svg?v=32d26ba5") 0 0 / 600px 600px repeat,
   linear-gradient(180deg,#fffaf0 0%, var(--panel) 60%, #f3e6c8 100%);}
-.craft-sew{background:url("bg-motif-sew.svg?v=075eb3ce") 0 0 / 600px 600px repeat,
+.craft-sew{background:url("bg-motif-sew.svg?v=32d26ba5") 0 0 / 600px 600px repeat,
   linear-gradient(180deg,#fdfaf3 0%, #f6f0e4 60%, #ece3d2 100%);}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; color:var(--ink);}
 .craft-sew .craft-ic{color:#4f4a78;}
@@ -735,4 +747,32 @@ html.pg-top{background:var(--bg);}
 
 /* ===== 裁縫の画面(sew.html)の地 ===== */
 /* 柄は裁縫用(bg-motif-sew.svg)。地の色などは sew.css の html.pg-sew */
-html.pg-sew{background:url("bg-motif-sew.svg?v=075eb3ce") 0 0 / 900px 900px repeat, #efe7d9;}
+html.pg-sew{background:url("bg-motif-sew.svg?v=32d26ba5") 0 0 / 900px 900px repeat, #efe7d9;}
+
+/* ===== 鍛冶・裁縫で同じ部品(docs/画面の決まり.md) ===== */
+/* 押しても何も起きない時は押せない見た目にする(最初から・設定の欄) */
+.hdr-title .hdr-reset:disabled{opacity:.4; box-shadow:none;}
+.set-row select:disabled, .set-row .set-btn:disabled{opacity:.45;}
+.set-row label{line-height:1.3;}
+/* 設定の「レベルとハンマー」「レベルとさいほう針」: 押すと初めて作る前と同じ画面(gear.js)を開く */
+.set-btn{flex:1; display:flex; align-items:center; gap:8px; text-align:left; background:var(--bg);
+  border:1px solid var(--line); color:var(--text); padding:9px 10px; border-radius:5px; font-size:15px;
+  font-weight:700; font-family:inherit; min-width:0;}
+.set-btn > span:first-child{min-width:0; overflow-wrap:anywhere;}
+.set-btn:active{background:var(--sunk);}
+/* レベルと道具の画面(gear.js) */
+.gear-pad{max-height:92vh; overflow-y:auto;}
+.gear-sec{display:block; margin:0 0 14px;}
+.gear-h{display:block; font-size:13px; font-weight:800; color:var(--text); margin-bottom:6px;}
+.gear-lv{width:100%; box-sizing:border-box; background:var(--bg); border:1px solid var(--line); color:var(--text);
+  padding:11px 12px; border-radius:8px; font-size:20px; font-weight:800; font-family:inherit;
+  font-variant-numeric:tabular-nums;}
+.gear-lv.bad{border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red);}
+.gear-opts{display:grid; grid-template-columns:repeat(4,1fr); gap:6px;}
+.gear-opts .cand{font-size:15px; padding:11px 2px;}
+.gear-ok{margin-top:4px;}
+/* 名前で探す欄(商材・レシピの選択) */
+.pk-search{width:100%; box-sizing:border-box; margin:0 0 10px; padding:9px 11px; border-radius:8px; border:1px solid var(--line);
+  background:var(--bg); font-size:15px; color:var(--text); font-family:inherit;}
+/* 名前で探した時の、どの職人・種類の商材か */
+.pk-item .pk-where{display:block; font-size:11px; font-weight:400; color:var(--dim); margin-top:1px;}
