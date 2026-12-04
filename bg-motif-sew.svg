@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
   <!-- tools/make-bg-motif.py で作成。手で直さず、スクリプトを直して作り直すこと。
        背景に敷く柄(裁縫): 針・糸巻き・はさみ・ボタン・指ぬき・布とスライム。数字の読みやすさを損なわないよう、ごく薄くしてある。 -->
-  <g fill="none" stroke="#4f4a78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".2">
+  <g fill="none" stroke="#4f4a78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".12">
     <g transform="translate(106.1 799.5) rotate(-32.5) scale(0.85)" stroke-width="2.60"><g transform="rotate(-28)"><path d="M-34 0 L25 -2.6 Q31 -2.6 31 0 Q31 2.6 25 2.6 Z"/>
       <ellipse cx="26" cy="0" rx="3" ry="1.1"/><path d="M27 0 C38 -9 30 -23 15 -16 C3 -10 9 5 -6 11"/></g></g>
     <g transform="translate(284.9 165.2) rotate(-0.5) scale(0.90)" stroke-width="2.43"><path d="M-30 -20 L-24 -25 L-18 -20 L-12 -25 L-6 -20 L0 -25 L6 -20 L12 -25 L18 -20 L24 -25 L30 -20 V22 H-30 Z"/>

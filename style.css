@@ -7,6 +7,8 @@
   --sew:#624b83;
   --acc:var(--ember);
   --corner:10px; --frame:16px;
+  --frame-wood:#896149; --frame-gold:#c59550;
+  --frame-stud:radial-gradient(circle, #ffe7ac 18%, var(--frame-gold) 38%, var(--frame-wood) 55%, transparent 60%);
   --shadow:0 3px 10px rgba(67,44,31,.10);
   --raise:0 1px 0 rgba(67,44,31,.22);
   /* 日本語のフォントだけを並べる(中国語のフォントは一切使わない。利用者の指示)。
@@ -32,6 +34,10 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
 .stat{background:var(--panel); border:1px solid var(--line); border-radius:var(--corner);
   padding:5px 6px; font-size:12px; display:flex; align-items:baseline; gap:4px; flex:1; min-width:0; align-items:center;}
 .stat .lbl{color:var(--dim); font-size:10px; white-space:nowrap;}
+.stat .lbl:first-child{display:inline-flex; align-items:center; gap:3px;}
+.stat-icon{width:12px; height:12px; flex:none; color:var(--gold);}
+#st-temp .stat-icon{color:var(--ember);}
+#st-power .stat-icon{color:var(--sew);}
 .stat .val{font-size:16px; font-weight:800; font-variant-numeric:tabular-nums;}
 .stat.tap{cursor:pointer;}
 .stat.tap:active{background:var(--sunk);}
@@ -232,8 +238,9 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
   padding:11px 12px; font-size:13.5px; font-weight:700; cursor:pointer; list-style:none;
   display:flex; justify-content:space-between; align-items:center;}
 .acc summary::-webkit-details-marker{display:none;}
-.acc summary::after{content:'▾'; color:var(--dim); transition:transform .15s;}
-.acc[open] summary::after{transform:rotate(180deg);}
+.acc summary::after{content:''; flex:none; width:6px; height:6px; margin-right:2px;
+  border:solid var(--dim); border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform .15s;}
+.acc[open] summary::after{transform:rotate(225deg);}
 .acc .body{background:var(--bg2); border:1px solid var(--line); border-top:none;
   border-radius:0 0 6px 6px; padding:10px 12px; font-size:12.5px;}
 
@@ -278,8 +285,13 @@ table.sk .cst{text-align:right; font-weight:700;}
 .modal.show{display:flex;}
 .pad{width:100%; background:var(--bg2); border-radius:var(--frame) var(--frame) 0 0; padding:14px;
   padding-bottom:calc(14px + env(safe-area-inset-bottom));
-  border:1px solid var(--line); box-shadow:var(--shadow); max-height:88vh; max-height:88dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;}
-.pad-hd{display:grid; place-items:center; min-height:44px; text-align:center; font-size:15px; font-weight:800; color:var(--text); margin-bottom:10px;}
+  --window-shadow:var(--shadow); max-height:88vh; max-height:88dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;}
+.pad-hd{display:grid; grid-template-columns:6px minmax(0,1fr) 6px; align-items:center; gap:6px;
+  min-height:44px; padding:4px 9px; text-align:center; font-size:15px; font-weight:800;
+  color:var(--text); margin-bottom:10px; background:#f4e2c1; border:1px solid var(--frame-gold);
+  border-radius:5px; box-shadow:inset 0 1px #fff6e5;}
+.pad-hd::before,.pad-hd::after{content:''; width:6px; height:6px; background:var(--ember); transform:rotate(45deg);}
+.pad-hd::after{grid-column:3;}
 .pad-tabs{display:flex; gap:6px; margin-bottom:10px;}
 .pad-tabs button{flex:1; background:var(--panel); border:1px solid var(--line); color:var(--dim);
   padding:9px; border-radius:var(--corner); font-size:12.5px; font-weight:700;}
@@ -294,6 +306,7 @@ table.sk .cst{text-align:right; font-weight:700;}
 .keys button:active{background:var(--sunk);}
 .keys button.wide{grid-column:span 2;}
 .keys button.ok{background:var(--ember); border-color:var(--ember); color:#fbf3e0;}
+.keys button.ok:disabled{background:var(--sunk); border-color:var(--line); color:var(--dim);}
 .keys button.del{color:var(--ember);}
 
 /* ===================== PC・タブレット向け =====================
@@ -305,6 +318,7 @@ table.sk .cst{text-align:right; font-weight:700;}
   .hdr{ padding:14px 20px; }
   .stat{ padding:9px 16px; flex:0 0 auto; min-width:150px; }
   .stat .lbl{ font-size:12px; }
+  .stat-icon{ width:14px; height:14px; }
   .stat .val{ font-size:24px; }
   .badge{ font-size:12.5px; padding:5px 12px; }
   .hdr-title .mat-sel{ font-size:17px; padding:7px 30px 7px 12px; max-width:none; }
@@ -415,6 +429,11 @@ table.sk .cst{text-align:right; font-weight:700;}
   padding:3px 0 0; letter-spacing:.04em; font-weight:700; }
 .cell.hi .idx{ color:var(--ember); }
 .cell.done .idx{ color:var(--green); }
+.cell.done::before,.scell.yellow::before{
+  content:''; position:absolute; top:22px; left:5px; width:11px; height:11px;
+  background:var(--green); pointer-events:none;
+  clip-path:polygon(50% 0,62% 36%,100% 38%,71% 61%,81% 100%,50% 77%,19% 100%,29% 61%,0 38%,38% 36%);
+}
 @media (min-width:760px){ .cell .idx{ font-size:13px; padding:6px 0 0; } }
 
 
@@ -500,8 +519,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 /* 紙の地はページと一緒に流す */
-:root{--css-ver:"b40442c7";}
-html{background:url("bg-motif.svg?v=b40442c7") 0 0 / 900px 900px repeat, var(--bg);}
+:root{--css-ver:"a2c5311e";}
+html{background:url("bg-motif.svg?v=a2c5311e") 0 0 / 900px 900px repeat, var(--bg);}
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
 .ver b{color:var(--red);}
@@ -509,15 +528,35 @@ body{background:transparent;}
 .hdr{border-bottom:3px double var(--ink);}
 .hdr-title .mat-sel,.stat,.cand,.keys button{box-shadow:var(--raise);}
 .legend{background:var(--bg2); border:0; border-top:1px dashed var(--line);}
-.acc{background:var(--panel); border:1px solid var(--line); border-radius:var(--corner); overflow:hidden;}
+/* 窓枠は下から出る画面と折りたたみで共通。四隅の鋲も背景に描く。 */
+.pad,.acc{
+  border:2px solid var(--frame-wood);
+  box-shadow:inset 0 0 0 2px #f6e7cd, inset 0 0 0 3px var(--frame-gold), var(--window-shadow, 0 0 transparent);
+  background-image:var(--frame-stud),var(--frame-stud),var(--frame-stud),var(--frame-stud);
+  background-position:left 4px top 4px,right 4px top 4px,left 4px bottom 4px,right 4px bottom 4px;
+  background-size:8px 8px;
+  background-repeat:no-repeat;
+}
+.acc{background-color:var(--panel); border-radius:var(--corner); overflow:hidden;}
 .acc summary{background:transparent; border:0; justify-content:flex-start;}
 .acc summary::before{content:''; flex:0 0 6px; height:6px; margin-right:8px;
   background:var(--gold); transform:rotate(45deg);}
 .acc summary::after{margin-left:auto;}
 .acc summary .gear + *{margin-left:0;}
-.acc .body{background:var(--bg2); border:0; border-top:1px solid var(--line); border-radius:0;}
+.acc summary:focus-visible{outline-offset:-5px;}
+.acc .body{background:transparent; border:0; border-top:1px solid var(--line); border-radius:0;}
 
 .calc{box-shadow:var(--raise);}
+.calc:not(:disabled),.keys button.ok:not(:disabled){position:relative; padding-inline:24px;
+  background-image:linear-gradient(rgba(255,236,194,.22), transparent 55%);
+  box-shadow:inset 0 1px rgba(255,236,194,.45), var(--raise);}
+:is(.calc,.keys button.ok):not(:disabled)::before,
+:is(.calc,.keys button.ok):not(:disabled)::after{
+  content:''; position:absolute; top:50%; width:7px; height:7px;
+  background:#f3cf91; transform:translateY(-50%) rotate(45deg); pointer-events:none;
+}
+:is(.calc,.keys button.ok):not(:disabled)::before{left:10px;}
+:is(.calc,.keys button.ok):not(:disabled)::after{right:10px;}
 button:disabled{cursor:default; box-shadow:none;}
 /* 選択待ちは枠と文言で示す */
 #calcBtn.wait:disabled{opacity:1; background:var(--panel); color:var(--ember); box-shadow:inset 0 0 0 1px var(--ember);}
@@ -535,6 +574,7 @@ button:disabled{cursor:default; box-shadow:none;}
 .act-row .calc{flex:1 1 auto; min-width:0;}
 #calcBtn{display:flex; flex-direction:column; align-items:center; justify-content:center;
   min-height:56px; padding:8px 13px; line-height:1.2;}
+#calcBtn:not(:disabled){padding-inline:24px;}
 #calcBtn .btn-main{display:block;}
 #calcBtn .btn-sub{display:block; margin-top:2px; font-size:11.5px; font-weight:600; letter-spacing:.04em; opacity:.88;}
 /* 取り消しは補助の操作なので、主ボタンより小さく目立たなくする(利用者の指示。主ボタンと同じ大きさで隣にあり、
@@ -549,8 +589,7 @@ button:disabled{cursor:default; box-shadow:none;}
 .pad-close{position:absolute; top:14px; right:14px; padding:5px 12px; border-radius:var(--corner);
   border:1px solid var(--line); background:var(--panel); color:var(--dim); font-size:12px; font-weight:700;}
 .pad-close:active{background:var(--sunk);}
-.pad-hd{padding:0 68px;}
-.pad:not(:has(.pad-close)) .pad-hd{padding:0;}
+.pad:has(.pad-close) .pad-hd{margin-inline:68px;}
 /* テンキーの「1字消す」「閉じる」は記号ではなく言葉で */
 .keys button.word{font-size:14px; font-weight:700;}
 
@@ -642,8 +681,7 @@ html.pg-top{background:var(--bg);}
 .pg-top body{padding-bottom:24px;}
 .top{max-width:520px; margin:0 auto; padding:52px 20px 24px;}
 .top-hd{text-align:center; margin:0 0 28px;}
-.top-hd::before{content:''; display:block; width:32px; height:32px; margin:0 auto 18px;
-  background:var(--gold); clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);}
+.top-emblem{display:block; width:62px; height:62px; margin:0 auto 14px;}
 .top-title{margin:0; font-size:28px; font-weight:800;}
 .top-title::after{content:''; display:block; width:96px; margin:12px auto 0; border-bottom:3px double var(--ink);}
 .top-crafts{display:grid; gap:12px;}
@@ -651,8 +689,8 @@ html.pg-top{background:var(--bg);}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=b40442c7") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=b40442c7") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=a2c5311e") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=a2c5311e") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -660,7 +698,8 @@ html.pg-top{background:var(--bg);}
 .craft-nm{font-size:24px; font-weight:800; letter-spacing:.12em;}
 .craft-st{font-size:12px; font-weight:700; color:var(--ember);}
 .craft-st:empty{display:none;}
-.craft::after{content:'›'; margin-left:auto; font-size:30px; line-height:1; color:var(--dim);}
+.craft::after{content:''; flex:none; width:8px; height:8px; margin:0 4px 0 auto;
+  border:solid var(--dim); border-width:2px 2px 0 0; transform:rotate(45deg);}
 .top-ver{margin-top:28px; text-align:center;}
 @media (min-width:760px){
   .top{max-width:760px; padding-top:56px;}
@@ -672,7 +711,7 @@ html.pg-top{background:var(--bg);}
 
 /* ===== 裁縫の画面(sew.html)の地 ===== */
 /* 柄は裁縫用(bg-motif-sew.svg)。地の色などは sew.css の html.pg-sew */
-html.pg-sew{background:url("bg-motif-sew.svg?v=b40442c7") 0 0 / 900px 900px repeat, var(--bg);}
+html.pg-sew{background:url("bg-motif-sew.svg?v=a2c5311e") 0 0 / 900px 900px repeat, var(--bg);}
 
 /* ===== 鍛冶・裁縫で同じ部品(docs/画面の決まり.md) ===== */
 /* 押しても何も起きない時は押せない見た目にする(最初から・設定の欄) */
