@@ -531,7 +531,7 @@ const ITEM_PARAM_ADD = {
   ラッシュバンド: { boostPlan: 0 },
   ラッシュボトム: { psEff: 2 },
   スパイラルダガー: { turn: 5, land: 3, cap: 24, adv: 1.5, heat: 1, pr: 2.4, te: 7.5, ov: 6, rush: 0, center: 4.5, litReady: 100, allocateEnd: 1 },   // allocateEnd は影星の短刀の上(V5.40)
-  レーザーエッジ: { pr: 0.2 },
+  レーザーエッジ: { pr: 0.2, stageAim: 1 },  // 種15611・1500局で +2.2pt、z=3.58。
   機甲兵のこて: { effK: 2 },
   ガナドールバンド: { heat: 4 },
   セレーネアックス: { heat: 0 },
@@ -1100,8 +1100,11 @@ function ldpQ(tb, act, ti, g, F){
   const row = act.rows[ti];
   if(row.skip || row.c > F) return -1;
   const F2 = F - row.c, V2 = tb.V[F2];
+  return ldpQRow(tb, row, V2, g);
+}
+function ldpQRow(tb, row, V2, g){
   const stride = tb.gapMax + 1;
-  if(!act.sk.key) return V2[row.nti * stride + g] * LDP_INV;
+  if(!row.r) return V2[row.nti * stride + g] * LDP_INV;
   const L = tb.L, H = tb.H, c = L - g, r = row.r, cr = row.cr, nti = row.nti;
   let s = 0;
   for(let k = 0; k < r.length; k++){
@@ -1113,13 +1116,23 @@ function ldpQ(tb, act, ti, g, F){
   return s / r.length;
 }
 function ldpEnsure(tb, F){
+  if(tb.V.length > F) return;
+  const stride = tb.gapMax + 1, best = new Float64Array(stride);
   while(tb.V.length <= F){
-    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * (tb.gapMax + 1));
+    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * stride);
     tb.V.push(arr); tb.bytes += arr.byteLength;   // 消費は1以上なので、同じ集中力の値は参照しない
-    for(let ti = 0; ti < LDP_NT; ti++) for(let g = 1; g <= tb.gapMax; g++){
-      let best = 0;
-      for(const act of tb.acts){ const q = ldpQ(tb, act, ti, g, Fc); if(q > best) best = q; }
-      arr[ti * (tb.gapMax + 1) + g] = Math.round(best * LDP_SCALE);
+    for(let ti = 0; ti < LDP_NT; ti++){
+      best.fill(0);
+      for(const act of tb.acts){
+        const row = act.rows[ti];
+        if(row.skip || row.c > Fc) continue;
+        const V2 = tb.V[Fc-row.c];
+        for(let g = 1; g < stride; g++){
+          const q = ldpQRow(tb,row,V2,g);
+          if(q > best[g]) best[g] = q;
+        }
+      }
+      for(let g = 1; g < stride; g++) arr[ti*stride+g] = Math.round(best[g]*LDP_SCALE);
     }
   }
 }
@@ -1167,8 +1180,12 @@ function ldpQM(tb, act, ti, p, F, smOf){
   if(over && act.sk.key) return -1;
   const F2 = F - row.c, V2 = tb.V[F2], nti = row.nti, md = nti >= 0 && (nti + 1) % 4 === 0;
   const sm = md && smOf ? smOf(F2) : null;
-  const c = over ? tb.H + (p - tb.GM) : tb.L - p;
-  if(!act.sk.key) return ldpAfterSM(tb, V2, nti, md, sm, c);
+  return ldpQMRow(tb,row,V2,sm,md,p);
+}
+function ldpQMRow(tb,row,V2,sm,md,p){
+  const nti = row.nti;
+  const c = p > tb.GM ? tb.H + (p - tb.GM) : tb.L - p;
+  if(!row.r) return ldpAfterSM(tb, V2, nti, md, sm, c);
   const r = row.r, cr = row.cr, L = tb.L, H = tb.H;
   let s = 0;
   for(let k = 0; k < r.length; k++){
@@ -1183,14 +1200,24 @@ function ldpEnsureM(tb, F){
   if(tb.V.length > F) return;
   const cache = new Map();
   const smOf = F2 => { let x = cache.get(F2); if(!x){ x = ldpSmoothM(tb, tb.V[F2]); cache.set(F2, x); } return x; };
-  const ops = tb.acts.filter(a => !a.sk.key);          // 超えている間は温度操作だけ
+  const best = new Float64Array(tb.S);
   while(tb.V.length <= F){
     const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * tb.S);
     tb.V.push(arr); tb.bytes += arr.byteLength;
-    for(let ti = 0; ti < LDP_NT; ti++) for(let p = 1; p < tb.S; p++){
-      let best = 0;
-      for(const act of (p > tb.GM ? ops : tb.acts)){ const q = ldpQM(tb, act, ti, p, Fc, smOf); if(q > best) best = q; }
-      arr[ti * tb.S + p] = Math.round(best * LDP_SCALE);
+    for(let ti = 0; ti < LDP_NT; ti++){
+      best.fill(0);
+      for(const act of tb.acts){
+        const row = act.rows[ti];
+        if(row.skip || row.c > Fc) continue;
+        const F2 = Fc-row.c, V2 = tb.V[F2];
+        const md = row.nti >= 0 && (row.nti+1) % 4 === 0, sm = md ? smOf(F2) : null;
+        const max = row.r ? tb.GM : tb.S-1;   // 超えている間は温度操作だけ
+        for(let p = 1; p <= max; p++){
+          const q = ldpQMRow(tb,row,V2,sm,md,p);
+          if(q > best[p]) best[p] = q;
+        }
+      }
+      for(let p = 1; p < tb.S; p++) arr[ti*tb.S+p] = Math.round(best[p]*LDP_SCALE);
     }
     cache.delete(Fc - 40);                            // 消費は多くても30ほどなので、古い層の前計算は捨てる
   }
@@ -1207,11 +1234,11 @@ function ldpTrim(keep){
   }
 }
 // 先に仕上げたマス(i 以外)の誤差の合計の分布 [P(0), P(1), …, P(th)]。超過したマスがあれば null
-function finishedErrDist(ms, i, th, i2){
+function finishedErrDist(ms, i, th, i2, i3){
   let dist = [1];
   for(let j = 0; j < ms.length; j++){
     const m = ms[j];
-    if(j === i || j === i2 || m.zoneHigh <= 0) continue;
+    if(j === i || j === i2 || j === i3 || m.zoneHigh <= 0) continue;
     if(m.current > m.zoneHigh) return null;
     const n = m.zoneHigh - m.zoneLow + 1;
     const p = (G.posts && G.posts[j] && G.posts[j].length === n) ? G.posts[j] : null;
@@ -1818,6 +1845,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //    56.81% → 57.12%(775対1048、z=6.39。戻りの39商材だけが変わる)。5つ全部を入れた版と V5.33 の版を種30001・各1000局で比べて
 //    55.0% → 57.3%(8328対12365、z=28.06)、z ≤ −2 の商材は無し。先読みの中の打ち手(IN_ROLLOUT)と必殺の間は、どれも使わない)
 //   ldpF / ldpFR : その計算で見る集中力の上限(既定 120 / 先読みの中 80)
+//   triFinish : 戻り以外で、残り3マスに使う集中力と誤差の配分を比較する(既定 1)。
 //   er   : 戻りの地金で、全マスがゾーンに入った後もやり直しの見込みを計算する(endRedo。1で使う。全商材・手動設定の既定。
 //          戻り以外の地金では何もしない)
 //   hsSetup : 必殺がチャージ済みの間、超4連打ちの形の4マスを詰めてから使う(hsDecide。1で使う。全商材・手動設定の既定)
@@ -1833,7 +1861,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, er:1, hsSetup:1,
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, er:1, hsSetup:1,
                  trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
@@ -2548,6 +2576,20 @@ function stratB(ms,f,t,P,cfg){
   const mv = stratB0(ms,f,t,P,cfg);
   // 既存の2マス総当たりは、候補を作る時だけ評価を続ける。新しい手は貪欲で返す手と比べる。
   const reference = RANK && TACTIC_CANDS.length ? TACTIC_CANDS[0] : mv;
+  if(P.stageAim > 0 && !IN_ROLLOUT && !HS){
+    const hit = stageAimMove(ms,f,t,cfg,mv);
+    if(hit){
+      if(RANK) TACTIC_CANDS.unshift({...hit,tactical:true});
+      else return hit;
+    }
+  }
+  if(P.triFinish > 0 && !IN_ROLLOUT && !HS){
+    const finish = triFinishMove(ms, f, t, P, cfg, reference);
+    if(finish){
+      if(RANK) TACTIC_CANDS.unshift({...finish,tactical:true});
+      else return finish;
+    }
+  }
   if(P.groupBudget > 0 && !IN_ROLLOUT && !HS){
     const group = groupBudgetMove(ms, f, t, cfg, mv);
     if(group){
@@ -2579,6 +2621,28 @@ function stratB(ms,f,t,P,cfg){
   }
   if(P.bop > 0 && !RANK){ const b = boostOpMove(mv, ms, f, t, P, cfg); if(b) return b; }
   return mv;
+}
+
+// 遠い相手には会心でも理想値が取れない上下ねらい打ちを、集中力が足りない時だけ安い上下打ちに替える。
+function stageAimMove(ms,f,t,cfg,mv){
+  if(!mv || mv.sk.id !== 'jouge_nerai' || mv.redo || mv.overP) return null;
+  const gaps = ms.map(m=>Math.max(0,m.zoneLow-m.current));
+  const open = gaps.filter(g=>g>0);
+  if(open.length<3 || open.length>4 || Math.max(...open)<100) return null;
+  const sk = SKILLS.find(x=>x.id==='jouge');
+  if(!sk || lvOf(sk)>cfg.level || mv.tg.some(i=>gaps[i]===0)) return null;
+  let unreachable = false;
+  for(const i of mv.tg){
+    const rolls=rollsForMass(sk,t,cfg.trait,i);
+    if(!rolls || ms[i].current+rolls[rolls.length-1]>ms[i].zoneHigh) return null;
+    if(gaps[i]>2*rolls[rolls.length-1]) unreachable=true;
+    gaps[i]=Math.max(0,gaps[i]-rolls[Math.floor(rolls.length/2)]);
+  }
+  if(!unreachable) return null;
+  const reserve = gaps.reduce((sum,g)=>sum+(g>0 ? 20+Math.max(0,g-40)/6 : 0),0);
+  const c=actualCostOf(sk,t,cfg.trait);
+  if(f-mv.c>=reserve || c>=mv.c) return null;
+  return {sk,tg:mv.tg,c,nt:mv.nt,overP:0};
 }
 
 // 遠いマスを詰める費用を、同時に打てる形ごとに見積もる。
@@ -2762,6 +2826,163 @@ function allocatedFinish(ms, f, t, cfg, current){
   return best;
 }
 
+// 1打で仕上がった時の誤差と、まだ届かない時の距離を分ける。
+function finishHitDist(m, r, k, cr){
+  const post = redoPost(k, m), width = m.zoneHigh - m.zoneLow + 1;
+  const done = new Array(MAX_ERR + 1).fill(0), pending = new Map();
+  const dist = { done, pending };
+  if(!r){ pending.set(m.zoneLow - m.current, 1); return dist; }
+  for(let u = 0; u < width; u++){
+    const ideal = m.zoneLow + u;
+    const w = (post ? post[u] : 1 / width) / r.length;
+    if(w <= 0) continue;
+    for(const roll of r){
+      const land = m.current + roll, crit = Math.min(m.current + 2 * roll, ideal);
+      if(land >= m.zoneLow && land <= m.zoneHigh) done[massError(land, ideal, m.zoneLow, m.zoneHigh)] += w * (1 - cr);
+      if(land < m.zoneLow){
+        const gap = m.zoneLow - land;
+        pending.set(gap, (pending.get(gap) || 0) + w * (1 - cr));
+      }
+      if(crit >= m.zoneLow) done[ideal - crit] += w * cr;
+      else {
+        const gap = m.zoneLow - crit;
+        pending.set(gap, (pending.get(gap) || 0) + w * cr);
+      }
+    }
+  }
+  return dist;
+}
+
+// 3マス残り。打撃後にまだ残るマスの組ごとに集中力を分け、誤差の合計を比べる。
+// その先からの同時打ちと温度の取り合いは省き、各マスを同じ温度から仕上げるとみなす。
+function triFinishMove(ms, f, t, P, cfg, current){
+  if(cfg.trait === 'modori') return null;
+  if(!current || !P.lastDP || f < 12 || t < 50 || t > LDP_TMAX || t % 50 || isStartState()) return null;
+  const open = [];
+  for(let i = 0; i < ms.length; i++){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    if(m.current > m.zoneHigh || gap > 80) return null;
+    if(gap > 0) open.push(i);
+  }
+  if(open.length !== 3) return null;
+  const th = SUCCESS_THRESHOLD, dist = finishedErrDist(ms, open[0], th, open[1], open[2]);
+  const budget = [];
+  let acc = 0;
+  for(let e = 0; e <= th; e++){ acc += dist[e] || 0; budget.push(acc); }
+  if(acc < 1e-6) return null;
+  const limit = Math.min(f, P.ldpF || 120, 90);
+  let errMax = Math.min(MAX_ERR, th);
+  while(errMax > 0 && !budget[th-errMax]) errMax--;
+
+  const misses = open.map(() => new Map());
+  const tables = open.map(() => []);
+  let usedTable = false;
+  const outcome = (j, mv) => {
+    const i = open[j], m = ms[i];
+    const sk = mv.tg.includes(i) ? mv.sk : null;
+    const key = sk ? sk.id : '';
+    if(misses[j].has(key)) return misses[j].get(key);
+    const rolls = sk ? rollsForMass(sk,t,cfg.trait,i) : null;
+    const cr = sk ? critForMass(sk,cfg,t,i) : 0;
+    const hit = finishHitDist(m,rolls,i,cr);
+    const out = { ...hit, j, future: [], settled: hit.done.some(v => v > 0) };
+    misses[j].set(key,out);
+    return out;
+  };
+  const future = (out, ti, left) => {
+    const grid = out.future[ti] || (out.future[ti] = []);
+    if(grid[left]) return grid[left];
+    const list = tables[out.j], m = ms[open[out.j]], pdf = [];
+    let prev = 0;
+    for(let e = 0; e <= errMax; e++){
+      const tb = list[e] || (list[e] = ldpTable(m.zoneLow,m.zoneHigh,e,cfg));
+      ldpEnsure(tb,left);
+      usedTable = true;
+      const row = tb.V[left];
+      let cdf = 0;
+      for(const [gap,p] of out.pending) cdf += p * row[ldpIdx(ti,gap)] * LDP_INV;
+      cdf = Math.max(prev,cdf);
+      pdf.push(cdf-prev);
+      prev = cdf;
+    }
+    grid[left] = pdf;
+    return pdf;
+  };
+  // 先に2マスの誤差が決まった場合の成功率を、3マス目の分布ごとに使い回す。
+  const remainder = new Map();
+  const success = (a,b,c) => {
+    let rate = remainder.get(c);
+    if(!rate){
+      rate = new Float64Array(th+1);
+      for(let e = 0; e <= th; e++){
+        let v = 0;
+        for(let k = 0; k <= errMax && k <= e; k++) v += c[k] * budget[e-k];
+        rate[e] = v;
+      }
+      remainder.set(c,rate);
+    }
+    let q = 0;
+    for(let i = 0; i <= errMax; i++){
+      if(!a[i]) continue;
+      for(let j = 0; j <= errMax && i+j <= th; j++){
+        if(b[j]) q += a[i]*b[j]*rate[th-i-j];
+      }
+    }
+    return q;
+  };
+  const score = mv => {
+    if(mv.sk.random || mv.nt < 50 || mv.nt > LDP_TMAX || (!mv.sk.key && undoesPrev(mv.sk,cfg))) return -1;
+    const hits = open.map((_,j) => outcome(j,mv));
+    const F = Math.min(f-mv.c,limit), ti = mv.nt/50-1;
+    let q = 0;
+    for(let mask = 0; mask < 8; mask++){
+      const pending = [], pdf = [];
+      let valid = true;
+      for(let j = 0; j < 3; j++){
+        const x = hits[j];
+        if(mask & (1<<j)){
+          if(!x.pending.size){ valid = false; break; }
+          pending.push(j);
+        }else{
+          if(!x.settled){ valid = false; break; }
+          pdf[j] = x.done;
+        }
+      }
+      if(!valid) continue;
+      let best = 0;
+      const split = (index,left) => {
+        if(index === pending.length){ best = Math.max(best,success(pdf[0],pdf[1],pdf[2])); return; }
+        const j = pending[index], rest = pending.length-index-1;
+        if(!rest){
+          pdf[j] = future(hits[j],ti,left);
+          split(index+1,0);
+          return;
+        }
+        for(let share = 3; share <= left-3*rest; share += pending.length === 3 ? 8 : 4){
+          pdf[j] = future(hits[j],ti,share);
+          split(index+1,left-share);
+        }
+      };
+      if(F >= 3*pending.length) split(0,F);
+      q += best;
+    }
+    return q;
+  };
+  const old = score(current);
+  let best = null, top = old < 0 ? 0.95 : old + 0.018;
+  const seen = new Set();
+  for(const mv of moves(ms,f,t,cfg)){
+    if(mv.sk.random || mv.overP > 0) continue;
+    const key = [mv.sk.key,mv.sk.crit,mv.c,mv.nt,mv.tg.join(',')].join('|');
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const q = score(mv);
+    if(q > top){ best = mv; top = q; }
+  }
+  if(usedTable) ldpTrim([]);
+  return best;
+}
+
 // 残り2マスのうち必ず1マス以上が入る手を比べる。打ったマスの誤差分布と、
 // 残り1マスの総当たりを、消費後の集中力と温度でつなぐ。
 // jointFinish では、2マスとも残る結果にも集中力を配分して評価する。
@@ -2817,29 +3038,8 @@ function pairFinishMove(ms, f, t, P, cfg, current){
       const { m, r, k, cr } = x;
       const key = hitCache && (k + '|' + (r ? mv.sk.id : ''));
       if(hitCache?.has(key)) return hitCache.get(key);
-      const post = redoPost(k, m), width = m.zoneHigh - m.zoneLow + 1;
-      const done = new Array(MAX_ERR + 1).fill(0), pending = new Map();
-      const dist = { done, pending };
+      const dist = finishHitDist(m,r,k,cr);
       if(hitCache) hitCache.set(key,dist);
-      if(!r){ pending.set(x.gap, 1); return dist; }
-      for(let u = 0; u < width; u++){
-        const ideal = m.zoneLow + u;
-        const w = (post ? post[u] : 1 / width) / r.length;
-        if(w <= 0) continue;
-        for(const roll of r){
-          const land = m.current + roll, crit = Math.min(m.current + 2 * roll, ideal);
-          if(land >= m.zoneLow && land <= m.zoneHigh) done[massError(land, ideal, m.zoneLow, m.zoneHigh)] += w * (1 - cr);
-          if(land < m.zoneLow){
-            const gap = m.zoneLow - land;
-            pending.set(gap, (pending.get(gap) || 0) + w * (1 - cr));
-          }
-          if(crit >= m.zoneLow) done[ideal - crit] += w * cr;
-          else {
-            const gap = m.zoneLow - crit;
-            pending.set(gap, (pending.get(gap) || 0) + w * cr);
-          }
-        }
-      }
       return dist;
     };
     const da = error(a), db = error(b);
