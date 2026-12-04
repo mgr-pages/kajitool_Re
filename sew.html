@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- 版は index.html が元(tools/stamp.py が書き写す) -->
-<title>裁縫 - 職人アドバイザーV5.31</title>
+<title>裁縫 - 職人アドバイザーV5.32</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=32d26ba5">
-<link rel="stylesheet" href="sew.css?v=32d26ba5">
+<link rel="stylesheet" href="style.css?v=d750e537">
+<link rel="stylesheet" href="sew.css?v=d750e537">
 </head>
 <body>
 
@@ -28,23 +28,23 @@
   </div>
   <div class="hdr-row">
     <div class="stat tap" id="st-focus" onclick="openNum('focus')">
-      <span class="lbl">集中力</span><span class="val" id="v-focus">0</span>
-      <span class="edit" aria-hidden="true">✎</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 1 8.7 5.3 13 7 8.7 8.7 7 13 5.3 8.7 1 7 5.3 5.3ZM13 10l.8 2.2 2.2.8-2.2.8L13 16l-.8-2.2L10 13l2.2-.8Z"/></svg>集中力</span><span class="val" id="v-focus">0</span>
+      <span class="edit" aria-hidden="true"></span>
     </div>
     <div class="stat tap pw" id="st-power" onclick="openPower()">
-      <span class="lbl">ぬいパワー</span><span class="val" id="v-power">—</span>
-      <span class="edit" aria-hidden="true">✎</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14 9.8 3.4c1-1.4 2.4-1.8 3.2-1 .8.8.4 2.2-1 3.2Zm8-9 1.5-1.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>ぬいパワー</span><span class="val" id="v-power">—</span>
+      <span class="edit" aria-hidden="true"></span>
     </div>
     <!-- 必殺(無我の境地)。押すと状態(なし・チャージ・効果中)を選ぶ画面を開く(鍛冶の画面と同じ作り) -->
     <div class="stat tap hs" id="hsBox" onclick="openHS()">
-      <span class="lbl">必殺</span><span class="val" id="v-hs">なし</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">なし</span>
     </div>
   </div>
   <div class="badges" id="badges"></div>
 </div>
 
 <div class="main">
-<div class="board">
+<div class="board workbench">
   <div class="sboard" id="sboard"></div>
   <div class="ssum" id="ssum"></div>
   <!-- 何ターン目かと、ぬいパワーの順番。今の位置に印。押すと位置を直せる(ゲームとずれた時) -->
@@ -74,7 +74,7 @@
     <!-- レベル・さいほう針・さいほう針の★は、初めて縫う前と同じ画面(gear.js)で直す。鍛冶の画面と同じ作り。
          「できのよさ」は主語が無く何の★か分からなかったので、「さいほう針の★」と書く(利用者 2026-12-03) -->
     <div class="set-row"><label>レベルと<br>さいほう針</label>
-      <button type="button" class="set-btn" id="s-gear" onclick="openGearEdit()"><span id="v-gear2"></span><span class="edit" aria-hidden="true">✎</span></button></div>
+      <button type="button" class="set-btn" id="s-gear" onclick="openGearEdit()"><span id="v-gear2"></span><span class="edit" aria-hidden="true"></span></button></div>
     <!-- レシピのコツ(つかんでいれば会心率 +1%)。ゲームでは品ごとにつかむので、レシピごとに覚える。鍛冶の画面と同じ欄 -->
     <div class="set-row"><label>このレシピの<br>コツ</label>
       <select id="s-kotsu">
@@ -113,7 +113,7 @@
 <div class="modal" id="powModal" onclick="if(event.target===this)closePower()">
   <div class="pad">
     <button class="pad-close" onclick="closePower()">閉じる</button>
-    <div class="pad-hd" id="powTitle">このターンのぬいパワーを選んでください</div>
+    <div class="pad-hd" id="powTitle">ぬいパワー</div>
     <div class="oc-row pow-row" id="powRow"></div>
   </div>
 </div>
@@ -122,7 +122,7 @@
 <div class="modal" id="hsModal" onclick="if(event.target===this)closeHS()">
   <div class="pad">
     <button class="pad-close" onclick="closeHS()">閉じる</button>
-    <div class="pad-hd">必殺の状態を選んでください</div>
+    <div class="pad-hd">必殺の状態</div>
     <div class="oc-row">
       <button class="cand hs-opt" data-hs="none" onclick="setHS('none')">なし<small>チャージが来ていない</small></button>
       <button class="cand hs-opt" data-hs="charged" onclick="setHS('charged')">チャージ<small>来たが、まだ使っていない</small></button>
@@ -135,7 +135,7 @@
 <div class="modal" id="otherModal" onclick="if(event.target===this)closeOther()">
   <div class="pad pick">
     <button class="pad-close" onclick="closeOther()">閉じる</button>
-    <div class="pad-hd" id="otherTitle">使った特技を選んでください</div>
+    <div class="pad-hd" id="otherTitle">使った特技</div>
     <div id="otherBody"></div>
   </div>
 </div>
@@ -145,7 +145,11 @@
   <div class="pad pick">
     <button class="pad-close" onclick="closePicker()">閉じる</button>
     <div class="pad-hd">レシピを選ぶ</div>
-    <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+    <div class="pk-search-row">
+      <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+      <button type="button" class="pk-clear" aria-label="検索を消す"
+        onclick="clearPickerSearch(this)"></button>
+    </div>
     <div class="pk-crumbs" id="pkCrumbs"></div>
     <div id="pkBody"></div>
   </div>
@@ -154,17 +158,18 @@
 <!-- 結果の選択(記録用)。しあげた時と、縫い始めた後に最初から・レシピを変える時に選ぶ。中身は sew-ui.js の askOutcome が作る(鍛冶と同じ作り) -->
 <div class="modal" id="outcomeModal">
   <div class="pad">
-    <div class="pad-hd" id="outcomeTitle">今回の結果を選んでください</div>
+    <div class="pad-hd" id="outcomeTitle">今回の結果</div>
     <div class="oc-row" id="outcomeRow"></div>
     <button class="cand-more" onclick="closeOutcome()">戻る</button>
   </div>
 </div>
 
-<script src="sew-recipes.js?v=32d26ba5"></script>
-<script src="sew-engine.js?v=32d26ba5"></script>
-<script src="sew-ai.js?v=32d26ba5"></script>
-<script src="gamelog.js?v=32d26ba5"></script>
-<script src="gear.js?v=32d26ba5"></script>
-<script src="sew-ui.js?v=32d26ba5"></script>
+<script src="sew-recipes.js?v=d750e537"></script>
+<script src="sew-engine.js?v=d750e537"></script>
+<script src="sew-ai.js?v=d750e537"></script>
+<script src="gamelog.js?v=d750e537"></script>
+<script src="gear.js?v=d750e537"></script>
+<script src="craft-ui.js?v=d750e537"></script>
+<script src="sew-ui.js?v=d750e537"></script>
 </body>
 </html>

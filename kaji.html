@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- 版は index.html が元(tools/stamp.py が書き写す) -->
-<title>鍛冶 - 職人アドバイザーV5.31</title>
+<title>鍛冶 - 職人アドバイザーV5.32</title>
 <!-- アプリのアイコン。PNG は icon.svg から node tools/make-icons.js で作る -->
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=32d26ba5">
+<link rel="stylesheet" href="style.css?v=d750e537">
 </head>
 <body>
 
@@ -29,23 +29,23 @@
   </div>
   <div class="hdr-row">
     <div class="stat tap" id="st-temp" onclick="openPad('temp')">
-      <span class="lbl">温度</span><span class="val" id="v-temp">1000</span><span class="lbl">℃</span>
-      <span class="edit" aria-hidden="true">✎</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5c1 4-3.5 4.4-3.5 8.3a3.7 3.7 0 0 0 7.4 0c0-1.8-1-3.1-2-4.1.2 1.4-.4 2.1-1.2 2.6C9.4 5 9.5 3.6 8 1.5Z"/></svg>温度</span><span class="val" id="v-temp">1000</span><span class="lbl">℃</span>
+      <span class="edit" aria-hidden="true"></span>
     </div>
     <div class="stat tap" id="st-focus" onclick="openPad('focus')">
-      <span class="lbl">集中力</span><span class="val" id="v-focus">253</span>
-      <span class="edit" aria-hidden="true">✎</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 1 8.7 5.3 13 7 8.7 8.7 7 13 5.3 8.7 1 7 5.3 5.3ZM13 10l.8 2.2 2.2.8-2.2.8L13 16l-.8-2.2L10 13l2.2-.8Z"/></svg>集中力</span><span class="val" id="v-focus">253</span>
+      <span class="edit" aria-hidden="true"></span>
     </div>
     <!-- 必殺(ヘパイトスの炎)。押すと状態(なし・チャージ・効果中・使用済み)を選ぶ画面を開く -->
     <div class="stat tap hs" id="hsBox" onclick="openHS()">
-      <span class="lbl">必殺</span><span class="val" id="v-hs">なし</span>
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">なし</span>
     </div>
   </div>
   <div class="badges" id="badges"></div>
 </div>
 
 <div class="main">
-<div class="board">
+<div class="board workbench">
   <div id="board"></div>
   <!-- ゲージの色の見方。常に出すと文字が増えるので、「?」を押した時だけ出す(利用者の指示) -->
   <div class="lg-row" id="lgRow"><button class="lg-toggle" id="lgBtn" onclick="toggleLegend()" aria-expanded="false" aria-controls="legend" aria-label="ゲージの色の見方">?</button></div>
@@ -86,7 +86,7 @@
     <!-- レベル・ハンマー・ハンマーの★は、初めて作る前と同じ画面(gear.js)で直す。裁縫の画面と同じ作り。
          「できのよさ」は主語が無く何の★か分からなかったので、「ハンマーの★」と書く(利用者 2026-12-03) -->
     <div class="set-row"><label>レベルと<br>ハンマー</label>
-      <button type="button" class="set-btn" id="s-gear" onclick="openGearEdit()"><span id="v-gear2"></span><span class="edit" aria-hidden="true">✎</span></button></div>
+      <button type="button" class="set-btn" id="s-gear" onclick="openGearEdit()"><span id="v-gear2"></span><span class="edit" aria-hidden="true"></span></button></div>
     <!-- レシピのコツ(つかんでいれば会心率 +1.0%)。ゲームでは品ごとにつかむので、商材ごとに覚える。裁縫の画面と同じ欄 -->
     <div class="set-row"><label>この商材の<br>コツ</label>
       <select id="s-kotsu">
@@ -131,7 +131,7 @@
 <!-- 結果の選択(記録用)。仕上げた時と、打ち始めた後に最初から・商材を変える時に選ぶ。中身は ui.js の askOutcome が作る(裁縫と同じ作り) -->
 <div class="modal" id="outcomeModal">
   <div class="pad">
-    <div class="pad-hd" id="outcomeTitle">今回の結果を選んでください</div>
+    <div class="pad-hd" id="outcomeTitle">今回の結果</div>
     <div class="oc-row" id="outcomeRow"></div>
     <button class="cand-more" onclick="closeOutcome()">戻る</button>
   </div>
@@ -141,7 +141,7 @@
 <div class="modal" id="hsModal" onclick="if(event.target===this)closeHS()">
   <div class="pad">
     <button class="pad-close" onclick="closeHS()">閉じる</button>
-    <div class="pad-hd">必殺の状態を選んでください</div>
+    <div class="pad-hd">必殺の状態</div>
     <div class="oc-row">
       <button class="cand hs-opt" data-hs="none" onclick="setHS('none')">なし<small>チャージが来ていない</small></button>
       <button class="cand hs-opt" data-hs="charged" onclick="setHS('charged')">チャージ<small>来たが、まだ使っていない</small></button>
@@ -156,7 +156,11 @@
   <div class="pad pick">
     <button class="pad-close" onclick="closePicker()">閉じる</button>
     <div class="pad-hd">商材を選ぶ</div>
-    <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+    <div class="pk-search-row">
+      <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+      <button type="button" class="pk-clear" aria-label="検索を消す"
+        onclick="clearPickerSearch(this)"></button>
+    </div>
     <div class="pk-crumbs" id="pkCrumbs"></div>
     <div id="pkBody"></div>
   </div>
@@ -185,10 +189,11 @@
   </div>
 </div>
 
-<script src="engine.js?v=32d26ba5"></script>
-<script src="mc-pool.js?v=32d26ba5"></script>
-<script src="gamelog.js?v=32d26ba5"></script>
-<script src="gear.js?v=32d26ba5"></script>
-<script src="ui.js?v=32d26ba5"></script>
+<script src="engine.js?v=d750e537"></script>
+<script src="mc-pool.js?v=d750e537"></script>
+<script src="gamelog.js?v=d750e537"></script>
+<script src="gear.js?v=d750e537"></script>
+<script src="craft-ui.js?v=d750e537"></script>
+<script src="ui.js?v=d750e537"></script>
 </body>
 </html>
