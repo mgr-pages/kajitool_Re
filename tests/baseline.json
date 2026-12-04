@@ -23,61 +23,61 @@
     "kagayaki": {
       "greedy": {
         "games": 300,
-        "great": 67.3,
-        "unreached": 0.3,
-        "over": 3,
-        "avgErr": 6.14,
-        "avgMoves": 20.7,
-        "avgFocusLeft": 10.7,
-        "fingerprint": "a4f051e7"
+        "great": 66.3,
+        "unreached": 1.3,
+        "over": 2.3,
+        "avgErr": 6.42,
+        "avgMoves": 21,
+        "avgFocusLeft": 9.9,
+        "fingerprint": "20eb06b4"
       }
     },
     "amatsuyu": {
       "greedy": {
         "games": 300,
-        "great": 54.7,
+        "great": 57,
         "unreached": 1.3,
-        "over": 2,
-        "avgErr": 7.34,
-        "avgMoves": 22.2,
-        "avgFocusLeft": 10.3,
-        "fingerprint": "900df15f"
+        "over": 1.7,
+        "avgErr": 7.15,
+        "avgMoves": 22.1,
+        "avgFocusLeft": 11.1,
+        "fingerprint": "bde6ee86"
       }
     },
     "hidane": {
       "greedy": {
         "games": 300,
-        "great": 56.3,
-        "unreached": 4.7,
-        "over": 10,
-        "avgErr": 8.25,
-        "avgMoves": 23.3,
-        "avgFocusLeft": 10.7,
-        "fingerprint": "5aeb83e5"
+        "great": 61,
+        "unreached": 3.7,
+        "over": 9.3,
+        "avgErr": 7.86,
+        "avgMoves": 23.4,
+        "avgFocusLeft": 13,
+        "fingerprint": "e1d16072"
       }
     },
     "bloom": {
       "greedy": {
         "games": 300,
-        "great": 52.7,
+        "great": 53,
         "unreached": 0,
         "over": 2,
-        "avgErr": 3.4,
-        "avgMoves": 19.3,
-        "avgFocusLeft": 16.1,
-        "fingerprint": "fcb65a7e"
+        "avgErr": 3.32,
+        "avgMoves": 19.2,
+        "avgFocusLeft": 19.5,
+        "fingerprint": "c620def0"
       }
     },
     "kimonsho": {
       "greedy": {
         "games": 300,
-        "great": 61,
-        "unreached": 3.7,
-        "over": 3.7,
-        "avgErr": 4.37,
+        "great": 63.3,
+        "unreached": 5.7,
+        "over": 3,
+        "avgErr": 4.77,
         "avgMoves": 21.4,
-        "avgFocusLeft": 23.4,
-        "fingerprint": "e391e055"
+        "avgFocusLeft": 22.6,
+        "fingerprint": "f58f23a7"
       }
     },
     "yumon": {
@@ -107,25 +107,25 @@
     "kajihammer": {
       "greedy": {
         "games": 300,
-        "great": 79.3,
-        "unreached": 0,
-        "over": 3,
-        "avgErr": 3.64,
-        "avgMoves": 18.7,
-        "avgFocusLeft": 29.2,
-        "fingerprint": "961a06d6"
+        "great": 80,
+        "unreached": 0.3,
+        "over": 2.3,
+        "avgErr": 3.56,
+        "avgMoves": 18.6,
+        "avgFocusLeft": 29.5,
+        "fingerprint": "9e8bdce1"
       }
     },
     "maoulamp": {
       "greedy": {
         "games": 300,
-        "great": 64.3,
-        "unreached": 0.3,
-        "over": 1.3,
-        "avgErr": 2.76,
-        "avgMoves": 18.5,
-        "avgFocusLeft": 22.6,
-        "fingerprint": "8e5066fa"
+        "great": 62,
+        "unreached": 0,
+        "over": 2.7,
+        "avgErr": 3,
+        "avgMoves": 18.7,
+        "avgFocusLeft": 21.4,
+        "fingerprint": "798bd5e0"
       }
     }
   }
