@@ -214,7 +214,7 @@ function renderBoard(){
       const barBlock = m.off ? `<div class="bar-wrap ${flip?'left':'right'}"></div>` :
         `<div class="bar-wrap ${flip?'left':'right'}">${buildBar(mk, flip)}</div>`;
       const cell =
-        `<div class="cell${cls}${G.fx && G.fx.i===i ? ' fx-'+G.fx.k : ''}"${
+        `<div class="cell${cls}" data-cell-index="${i}"${
             m.off ? '' : (pick ? (pickable ? ` onclick="pickLit(${i})"` : '')
                                : ` onclick="openPad('mass',${i})"`)}>
            <div class="idx">マス${i+1}${tags}</div>
@@ -849,17 +849,6 @@ function candidateValues(idx){
   }
   return { groups, name: ob.name, modori: !!ob.modori };
 }
-// 候補を選んだとき。会心の有無まで受け取って理想値の分布を更新する
-// 値の変化に応じた合図を1回だけ仕込む。
-// ゾーンに入った=緑の波紋、超過=横揺れ、それ以外=一度だけ脈動。
-function markFx(idx, before, after){
-  const m = G.masses[idx];
-  let k = 'pulse';
-  if(after > m.zoneHigh) k = 'shake';
-  else if(after >= m.zoneLow && before < m.zoneLow) k = 'enter';
-  G.fx = { i: idx, k };
-  setTimeout(()=>{ if(G.fx && G.fx.i === idx) G.fx = null; }, 700);
-}
 // red: 戻りで減った後の値を選んだ(減る前の値は範囲内のどれか)
 function pickValue(idx, val, wasCrit, red){
   if(!Number.isFinite(val)) return;      // 想定外の値では状態を壊さない
@@ -875,7 +864,7 @@ function pickValue(idx, val, wasCrit, red){
   GameLog.ev('val', Object.assign({ mass: idx + 1, before: G.masses[idx].current, val, crit: !!wasCrit, red: !!red }, hit));
   // 打っていないマスの戻りは理想値と無関係なので、推定は更新しない
   if(ob && ob.rolls && !ob.modoriOnly) updatePost(idx, ob.before, ob.rolls, ob.cr, val, wasCrit, red ? ob.range : undefined);
-  markFx(idx, G.masses[idx].current, val);
+  glintCell('board', idx, Math.round(G.masses[idx].current), Math.round(val));
   G.masses[idx].current = val;
   if(G.obs) G.obs[idx] = null;
   G.pending = G.pending.filter(i => i !== idx);
@@ -1024,7 +1013,7 @@ function commit(){
   let lastInput = false;                     // この入力で入力待ちが全て埋まったか
   let wasPendingMass = false;                // 入力待ちのマスを入れたか(続けて次を開くため)
   if(padTarget==='mass'){
-    markFx(padIdx, G.masses[padIdx].current, v);
+    glintCell('board', padIdx, Math.round(G.masses[padIdx].current), Math.round(v));
     G.masses[padIdx].current = v;
     // 手入力は会心の有無が分からないので理想値の絞り込みには使わないが、
     // 打撃の記録(打つ前の値とロール候補)はここで使い終わったので必ず消す。

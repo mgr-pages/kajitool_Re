@@ -219,19 +219,11 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
   font-feature-settings:"tnum" 1,"lnum" 1;
 }
 
-/* ===== 状態変化の合図(案5) =====
-   値が変わった瞬間だけ動かす。装飾ではなく「反映された」ことの確認に限る。 */
-@keyframes fxPulse{0%{transform:scale(1)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
-@keyframes fxShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}
-  75%{transform:translateX(3px)}}
-@keyframes fxEnter{0%{box-shadow:0 0 0 0 rgba(33,122,63,.55)}
-  100%{box-shadow:0 0 0 10px rgba(33,122,63,0)}}
-.cell.fx-pulse{animation:fxPulse .42s ease;}
-.cell.fx-shake{animation:fxShake .3s ease;}
-.cell.fx-enter{animation:fxPulse .42s ease, fxEnter .6s ease;}
-@media (prefers-reduced-motion: reduce){
-  .cell.fx-pulse,.cell.fx-shake,.cell.fx-enter{animation:none;}
+/* 数値が変わったマスだけ、文字やマスの位置を保ったまま縁を光らせる。 */
+@keyframes cell-glint{
+  from{border-color:var(--frame-gold);}
 }
+:is(.cell,.scell).fx-pulse{animation:cell-glint .28s ease-out;}
 
 /* ===== 折りたたみ ===== */
 .acc{margin:0 8px 8px;}
@@ -284,6 +276,10 @@ table.sk .cst{text-align:right; font-weight:700;}
 .modal{position:fixed; inset:0; z-index:100; background:rgba(48,32,34,.54);
   display:none; align-items:flex-end;}
 .modal.show{display:flex;}
+.modal.show > .pad{animation:sheet-open .16s ease-out;}
+@keyframes sheet-open{
+  from{transform:translateY(5px);}
+}
 .pad{width:100%; background:var(--bg2); border-radius:var(--frame) var(--frame) 0 0; padding:14px;
   padding-bottom:calc(14px + env(safe-area-inset-bottom));
   --window-shadow:var(--shadow); max-height:88vh; max-height:88dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;}
@@ -523,9 +519,17 @@ table.sk .cst{text-align:right; font-weight:700;}
 .rec:empty + #execPanel .exec{border-top:0; margin-top:0; padding-top:0;}
 #execPanel .exec{margin-bottom:8px;}
 
-/* 紙の地はページと一緒に流す */
-:root{--css-ver:"bff41a7b";}
-html{background:url("bg-motif.svg?v=bff41a7b") 0 0 / 900px 900px repeat, var(--bg);}
+/* 作業画面は地の色を重ね、窓や盤の紙面は不透明のままにする。 */
+:root{
+  --css-ver:"a7506607";
+  --workshop-art:url("woodland-workshops.webp?v=a7506607");
+}
+html:is(.pg-kaji,.pg-sew){
+  background:linear-gradient(var(--workshop-wash) 70%, var(--bg)) center top / min(100%, 540px) 580px no-repeat,
+             var(--workshop-art) center top / min(100%, 540px) 580px no-repeat,
+             var(--bg);
+  --workshop-wash:rgba(243,234,219,.94);
+}
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
 .ver b{color:var(--red);}
@@ -681,12 +685,21 @@ button:disabled{cursor:default; box-shadow:none;}
 .hdr-title .hdr-home:active{background:var(--sunk);}
 
 /* ===== トップページ(index.html) ===== */
-/* トップページの地は柄なし。柄は職人ごとの札に敷いて、どちらの職人かを見分けやすくする */
-html.pg-top{background:var(--bg);}
-.pg-top body{padding-bottom:24px;}
-.top{max-width:520px; margin:0 auto; padding:52px 20px 24px;}
-.top-hd{text-align:center; margin:0 0 28px;}
-.top-emblem{display:block; width:62px; height:62px; margin:0 auto 14px;}
+.pg-top body{position:relative; isolation:isolate; padding-bottom:24px;}
+.pg-top body::before{
+  content:''; position:absolute; z-index:-1; pointer-events:none;
+  inset:0 0 auto; width:min(100%, 900px); height:470px; margin-inline:auto;
+  background:linear-gradient(180deg, rgba(250,244,233,.62), transparent 42%),
+             var(--workshop-art) center 52% / cover no-repeat;
+  mask-image:linear-gradient(#000 72%, transparent);
+}
+.top{max-width:520px; margin:0 auto; padding:32px 20px 24px;}
+.top-hd{text-align:center; min-height:306px; margin:0 0 14px;}
+.top-emblem{display:block; width:62px; height:62px; margin:0 auto 14px;
+  animation:emblem-glint .65s ease-out .12s;}
+@keyframes emblem-glint{
+  45%{transform:translateY(-3px); filter:drop-shadow(0 3px 6px rgba(197,149,80,.48));}
+}
 .top-title{margin:0; font-size:28px; font-weight:800;}
 .top-title::after{content:''; display:block; width:96px; margin:12px auto 0; border-bottom:3px double var(--ink);}
 .top-crafts{display:grid; gap:12px;}
@@ -694,8 +707,8 @@ html.pg-top{background:var(--bg);}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=bff41a7b") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=bff41a7b") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=a7506607") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=a7506607") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -707,16 +720,20 @@ html.pg-top{background:var(--bg);}
   border:solid var(--dim); border-width:2px 2px 0 0; transform:rotate(45deg);}
 .top-ver{margin-top:28px; text-align:center;}
 @media (min-width:760px){
-  .top{max-width:760px; padding-top:56px;}
+  .top{max-width:760px; padding-top:40px;}
+  .pg-top body::before{
+    width:min(100%, 720px); height:520px;
+    background-image:linear-gradient(90deg, var(--bg), transparent 13% 87%, var(--bg)),
+                     linear-gradient(180deg, rgba(250,244,233,.75), transparent 40%),
+                     var(--workshop-art);
+    background-position:center, center, center 65%;
+  }
+  .top-hd{min-height:338px;}
   .top-crafts{grid-template-columns:1fr 1fr; gap:20px;}
   .craft{flex-direction:column; justify-content:center; text-align:center; min-height:240px; gap:14px;}
   .craft-ic{width:88px; height:88px; flex-basis:88px;}
   .craft::after{display:none;}
 }
-
-/* ===== 裁縫の画面(sew.html)の地 ===== */
-/* 柄は裁縫用(bg-motif-sew.svg)。地の色などは sew.css の html.pg-sew */
-html.pg-sew{background:url("bg-motif-sew.svg?v=bff41a7b") 0 0 / 900px 900px repeat, var(--bg);}
 
 /* ===== 鍛冶・裁縫で同じ部品(docs/画面の決まり.md) ===== */
 /* 押しても何も起きない時は押せない見た目にする(最初から・設定の欄) */
@@ -741,8 +758,19 @@ html.pg-sew{background:url("bg-motif-sew.svg?v=bff41a7b") 0 0 / 900px 900px repe
 .gear-opts .cand{font-size:15px; padding:11px 2px;}
 .gear-ok{margin-top:4px;}
 /* 名前で探す欄(商材・レシピの選択) */
-.pk-search{width:100%; box-sizing:border-box; margin:0 0 10px; padding:9px 11px; border-radius:var(--corner); border:1px solid var(--line);
+.pk-search-row{position:relative; margin-bottom:10px;}
+.pk-search{width:100%; padding:9px 46px 9px 11px; border-radius:var(--corner); border:1px solid var(--line);
   background:var(--bg); font-size:15px; color:var(--text); font-family:inherit;}
+.pk-search::-webkit-search-cancel-button{display:none;}
+.pk-search:placeholder-shown + .pk-clear{visibility:hidden;}
+.pk-clear{position:absolute; inset-block-start:50%; inset-inline-end:0; transform:translateY(-50%);
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  border:0; border-radius:var(--corner); background:transparent; color:var(--text); cursor:pointer;}
+.pk-clear::before{content:''; width:24px; height:24px; border-radius:50%; background:var(--sunk);}
+.pk-clear::after{content:''; position:absolute; width:12px; height:12px;
+  background:linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%),
+             linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%);}
+.pk-clear:active::before{background:var(--line);}
 /* 名前で探した時の、どの職人・種類の商材か */
 .pk-item .pk-where{display:block; font-size:11px; font-weight:400; color:var(--dim); margin-top:1px;}
 

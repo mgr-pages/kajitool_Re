@@ -12,7 +12,7 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=bff41a7b">
+<link rel="stylesheet" href="style.css?v=a7506607">
 </head>
 <body>
 
@@ -156,7 +156,11 @@
   <div class="pad pick">
     <button class="pad-close" onclick="closePicker()">閉じる</button>
     <div class="pad-hd">商材を選ぶ</div>
-    <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+    <div class="pk-search-row">
+      <input type="search" class="pk-search" id="pkSearch" placeholder="名前で探す" oninput="renderPicker()">
+      <button type="button" class="pk-clear" aria-label="検索を消す"
+        onclick="clearPickerSearch(this)"></button>
+    </div>
     <div class="pk-crumbs" id="pkCrumbs"></div>
     <div id="pkBody"></div>
   </div>
@@ -185,10 +189,11 @@
   </div>
 </div>
 
-<script src="engine.js?v=bff41a7b"></script>
-<script src="mc-pool.js?v=bff41a7b"></script>
-<script src="gamelog.js?v=bff41a7b"></script>
-<script src="gear.js?v=bff41a7b"></script>
-<script src="ui.js?v=bff41a7b"></script>
+<script src="engine.js?v=a7506607"></script>
+<script src="mc-pool.js?v=a7506607"></script>
+<script src="gamelog.js?v=a7506607"></script>
+<script src="gear.js?v=a7506607"></script>
+<script src="craft-ui.js?v=a7506607"></script>
+<script src="ui.js?v=a7506607"></script>
 </body>
 </html>
