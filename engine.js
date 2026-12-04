@@ -511,6 +511,11 @@ const ITEM_PARAM_OF = {
 // プラチナ鍛冶ハンマー: 出典は「プラチナ鍛冶ハンマ」(ハンマーの表 HAMMERS の名前と同じ「プラチナ鍛冶ハンマー」に直す)。
 const CRAFT_NAME_FIX = { プラチナ鍛冶ハンマ: 'プラチナ鍛冶ハンマー' };
 const ITEM_PARAM_ADD = {
+  // V5.50 第5回。倍加の最初の打撃を盤面に合わせる。種17811・各1500局。
+  ネビュラスブレード: { adaptiveOpening: 1 }, // 39.60% → 51.87%(276対460、z=6.78)
+  黒夜叉のよろい下: { adaptiveOpening: 1 }, // 40.40% → 46.67%(300対394、z=3.57)
+  魔衛隊士のグリーブ: { opening: 0 }, // 種17821・1500局で47.93% → 58.67%(266対427、z=6.12)
+
   // 2026-10-17: 装備Lv135 の22品(武器10・防具12)の見直し(利用者の指示「追加した135レベル装備は大成功率低いものを中心に全て最適化」)。
   //   品ごとに、重みを1つずつ ×0〜×3 に変えた案・重みの組への置き換え・技を使わない案(ban)・2マス残りの総当たり(ldp2)を
   //   打ち切りありで比べ(tools/kaji-select.js。種101・303、最大400局)、選んだ案を別の種で確かめ(種202・404、600局、z ≥ 1.5)、
@@ -1882,6 +1887,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    両方       cap adv land heat ov pr tmax te center far mpm slack effK slackMax
               rush wideAim pairSnipe
    樹液のみ    save(39.7%) turn(8.4%) boostPlan(3.6%) saveCap boostAim boostRes
+   adaptiveOpening : 1600℃の最初の打撃を盤面に合わせる(商材別。既定では使わない)。
    いとのみ    opening(51.0%) center(16.4%) tatakiFit(5.1%) x2turn aimNow aimRes
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
@@ -3192,6 +3198,33 @@ function unlitFinishCost(ms, x, t, cfg){
   return cost;
 }
 
+// いとの定跡で最初に熱風を当てる位置を、盤面と残り距離から決める。
+function adaptiveDoubleOpening(ms, f, t, cfg){
+  if(t !== 1600 || !ms.every(m=>m.current===0)) return null;
+  const candidates = moves(ms,f,t,cfg);
+  const groupCounts = ms.map(() => 0);
+  for(const mv of candidates){
+    if(mv.sk.id !== 'chouyonren' || mv.overP) continue;
+    for(const i of mv.tg) groupCounts[i]++;
+  }
+  let best = null, score = -1;
+  for(const mv of candidates){
+    if(mv.overP || (mv.sk.id !== 'reppuu' && mv.sk.id !== 'chouyonren')) continue;
+    const rolls = getRollCandidates(mv.sk,t,cfg.trait,false);
+    const advance = rolls[Math.floor(rolls.length/2)];
+    // 複数打ちから漏れているうえ遠いマスを、安い熱風で先に詰める。
+    let value=0;
+    for(const i of mv.tg){
+      const m = ms[i];
+      if(m.zoneLow<=rolls[rolls.length-1]){value=0;break;}
+      value += advance * (1+Math.max(0,m.zoneLow-advance)/m.zoneLow) / (1+groupCounts[i]);
+    }
+    const v = value / (mv.c + (t-mv.nt)/25);
+    if(v > score){ score=v; best=mv; }
+  }
+  return best;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -3315,7 +3348,8 @@ function stratB0(ms,f,t,P,cfg){
 
   // ---- たたき変化の開幕定跡 ----
   if(P.opening > 0 && cfg.trait === 'tataki'){
-    const open = tatakiOpening(ms, f, t, cfg);
+    const adaptive = P.adaptiveOpening > 0 && !HS ? adaptiveDoubleOpening(ms, f, t, cfg) : null;
+    const open = adaptive || tatakiOpening(ms, f, t, cfg);
     if(open) return open;
   }
 
