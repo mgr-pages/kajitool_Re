@@ -455,6 +455,8 @@ function recoverFocus(){
 function setCell(i, v, crit){
   if(!Number.isFinite(v)) return;
   const g = S.g;
+  const previous = S.obs[i] ?? (S.regenIn?.cell === i ? S.regenIn.remain : null) ?? rem(i);
+  glintCell('sboard', i, previous, v);
   if(S.phase === 'input'){
     const rg = S.regenIn && S.regenIn.cell === i ? S.regenIn : null;
     if(rg && regenOnly(i)){
@@ -529,6 +531,9 @@ function openRegen(i){
   updNum(); document.getElementById('numModal').classList.add('show');
 }
 function setRegen(i, v){
+  const regen = S.turnIn.regen;
+  const previous = regen?.cell === i ? regen.remain ?? rem(i) : rem(i);
+  glintCell('sboard', i, previous, v);
   closeNum();
   S.turnIn.regen = { cell: i, remain: v };
   maybeStartTurn();
@@ -841,7 +846,7 @@ function renderBoard(){
                  mOff || inOff ? 'dis' : ''].filter(Boolean).join(' ');
     const tags = (g.glow === i && S.phase !== 'turn' ? '<span class="tag glow">光</span>' : '') + (g.shitsuke[i] ? '<span class="tag shi">しつけ</span>' : '')
                + (i === rgCell ? '<span class="tag regen">再生</span>' : '');
-    h += `<button class="${cls}" onclick="tapCell(${i})"${off ? ' disabled' : ''}><span class="no">${i + 1}${pend.has(i) ? '<span class="in">入力</span>' : ''}</span><span class="rem">${prog(i, v)}</span><span class="goal">/${g.base[i]}</span>`
+    h += `<button class="${cls}" data-cell-index="${i}" onclick="tapCell(${i})"${off ? ' disabled' : ''}><span class="no">${i + 1}${pend.has(i) ? '<span class="in">入力</span>' : ''}</span><span class="rem">${prog(i, v)}</span><span class="goal">/${g.base[i]}</span>`
        + `${tags ? `<span class="tags">${tags}</span>` : ''}</button>`;
   }
   el.innerHTML = h;
