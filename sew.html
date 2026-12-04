@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- 版は index.html が元(tools/stamp.py が書き写す) -->
-<title>裁縫 - 職人アドバイザーV5.30</title>
+<title>裁縫 - 職人アドバイザーV5.31</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=075eb3ce">
-<link rel="stylesheet" href="sew.css?v=075eb3ce">
+<link rel="stylesheet" href="style.css?v=32d26ba5">
+<link rel="stylesheet" href="sew.css?v=32d26ba5">
 </head>
 <body>
 
@@ -24,14 +24,14 @@
     <button class="mat-sel" id="s-recipe" onclick="openPicker()" aria-haspopup="dialog">
       <span class="ms-grp" id="v-grp"></span><span class="ms-name" id="v-name"></span>
     </button>
-    <button class="hdr-reset" onclick="confirmReset()">最初から</button>
+    <button class="hdr-reset" id="resetBtn" onclick="confirmReset()">最初から</button>
   </div>
   <div class="hdr-row">
-    <div class="stat tap" onclick="openNum('focus')">
+    <div class="stat tap" id="st-focus" onclick="openNum('focus')">
       <span class="lbl">集中力</span><span class="val" id="v-focus">0</span>
       <span class="edit" aria-hidden="true">✎</span>
     </div>
-    <div class="stat tap pw" onclick="openPower()">
+    <div class="stat tap pw" id="st-power" onclick="openPower()">
       <span class="lbl">ぬいパワー</span><span class="val" id="v-power">—</span>
       <span class="edit" aria-hidden="true">✎</span>
     </div>
@@ -53,7 +53,7 @@
 
 <div class="side">
 <div class="foot" id="footPanel">
-  <div class="rec" id="rec"><div class="rec-empty">レシピを選んでください</div></div>
+  <div class="rec" id="rec"></div>
   <div id="inputPanel"></div>
   <!-- 状況に応じて「入力する/使った/結果を入力」を切り替える、画面で唯一の主ボタン -->
   <div class="act-row">
@@ -63,7 +63,7 @@
   </div>
 </div>
 
-<details class="acc">
+<details class="acc" id="skAcc">
   <summary>特技一覧(このターン)</summary>
   <div class="body"><table class="sk" id="skTable"></table></div>
 </details>
@@ -71,21 +71,12 @@
 <details class="acc" id="setAcc">
   <summary>設定<span class="gear" id="v-gear">—</span></summary>
   <div class="body">
-    <div class="set-row"><label>職人レベル</label>
-      <input type="number" id="s-level" min="1" max="80" value="80"></div>
-    <div class="set-row"><label>さいほう針</label>
-      <select id="s-needle">
-        <option value="copper">銅</option><option value="iron">鉄</option>
-        <option value="silver">銀</option><option value="platinum">プラチナ</option>
-        <option value="super">超</option><option value="miracle">奇跡</option>
-        <option value="light" selected>光</option>
-      </select></div>
-    <div class="set-row"><label>できのよさ</label>
-      <select id="s-star">
-        <option value="0">★0</option><option value="1">★1</option>
-        <option value="2">★2</option><option value="3" selected>★3</option>
-      </select></div>
-    <div class="set-row"><label>レシピのコツ</label>
+    <!-- レベル・さいほう針・さいほう針の★は、初めて縫う前と同じ画面(gear.js)で直す。鍛冶の画面と同じ作り。
+         「できのよさ」は主語が無く何の★か分からなかったので、「さいほう針の★」と書く(利用者 2026-12-03) -->
+    <div class="set-row"><label>レベルと<br>さいほう針</label>
+      <button type="button" class="set-btn" id="s-gear" onclick="openGearEdit()"><span id="v-gear2"></span><span class="edit" aria-hidden="true">✎</span></button></div>
+    <!-- レシピのコツ(つかんでいれば会心率 +1%)。ゲームでは品ごとにつかむので、レシピごとに覚える。鍛冶の画面と同じ欄 -->
+    <div class="set-row"><label>このレシピの<br>コツ</label>
       <select id="s-kotsu">
         <option value="1" selected>あり</option><option value="0">なし</option>
       </select></div>
@@ -103,6 +94,7 @@
     <div id="numCand"></div>
     <div id="numKeys">
       <div class="pad-disp"><span id="numVal">0</span></div>
+      <div class="pad-res" id="numRes"></div>
       <div class="keys k4">
         <button onclick="nkey('7')">7</button><button onclick="nkey('8')">8</button><button onclick="nkey('9')">9</button>
         <button onclick="nkey('del')" class="del word">1字消す</button>
@@ -110,7 +102,8 @@
         <button class="op" style="visibility:hidden" tabindex="-1" aria-hidden="true"></button>
         <button onclick="nkey('1')">1</button><button onclick="nkey('2')">2</button><button onclick="nkey('3')">3</button>
         <button onclick="nkey('0')">0</button>
-        <button onclick="ncommit()" class="ok" style="grid-column:span 4">決定</button>
+        <!-- 数字を入れるまでは押せない(空のまま決定すると 0 になっていた) -->
+        <button onclick="ncommit()" class="ok" id="nOk" style="grid-column:span 4">決定</button>
       </div>
     </div>
   </div>
@@ -158,19 +151,20 @@
   </div>
 </div>
 
-<!-- 結果の選択。しあげた時・打ち始めた後のリセットやレシピの切り替えの前に選ぶ(記録用) -->
+<!-- 結果の選択(記録用)。しあげた時と、縫い始めた後に最初から・レシピを変える時に選ぶ。中身は sew-ui.js の askOutcome が作る(鍛冶と同じ作り) -->
 <div class="modal" id="outcomeModal">
   <div class="pad">
     <div class="pad-hd" id="outcomeTitle">今回の結果を選んでください</div>
     <div class="oc-row" id="outcomeRow"></div>
-    <button class="cand-more" onclick="closeOutcome()">戻る(リセットしない)</button>
+    <button class="cand-more" onclick="closeOutcome()">戻る</button>
   </div>
 </div>
 
-<script src="sew-recipes.js?v=075eb3ce"></script>
-<script src="sew-engine.js?v=075eb3ce"></script>
-<script src="sew-ai.js?v=075eb3ce"></script>
-<script src="gamelog.js?v=075eb3ce"></script>
-<script src="sew-ui.js?v=075eb3ce"></script>
+<script src="sew-recipes.js?v=32d26ba5"></script>
+<script src="sew-engine.js?v=32d26ba5"></script>
+<script src="sew-ai.js?v=32d26ba5"></script>
+<script src="gamelog.js?v=32d26ba5"></script>
+<script src="gear.js?v=32d26ba5"></script>
+<script src="sew-ui.js?v=32d26ba5"></script>
 </body>
 </html>

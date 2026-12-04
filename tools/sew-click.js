@@ -46,11 +46,18 @@ const NOREGEN = Number(process.env.SEW_NOREGEN) || 0;
   await p.evaluate(() => localStorage.clear());
   await p.goto(URL);
   await p.waitForTimeout(300);
-  await p.click('#s-recipe');
+  // レシピを選ぶまでは、選ぶ画面が開いて出る
+  if (!(await p.evaluate(() => document.getElementById('pickModal').classList.contains('show')))) await p.click('#s-recipe');
   await p.fill('#pkSearch', recipeName);
   await p.waitForTimeout(150);
   await p.click('.pk-item');
-  await p.waitForTimeout(200);
+  // 初めて縫う前の「レベルとさいほう針」(前の既定と同じ Lv80・光の針★3)。盤ができるまで待つ
+  await p.waitForSelector('#gearModal.show');
+  await p.fill('#gearLv', '80');
+  await p.click('#gearTool .cand[data-tool="light"]');
+  await p.click('#gearStar .cand[data-star="3"]');
+  await p.click('#gearOk');
+  await p.waitForFunction(() => !!S.g && S.phase === 'turn');
   await p.evaluate(s => { window.__rng = SEW.makeRng(s); window.__sim = SEW.cloneGame(S.g); window.__sim.recipe = S.g.recipe; }, +seed);
   const cnt = { power: 0, regen: 0, noRegen: 0, glow: 0, noGlow: 0, glowDis: 0, cand: 0, keys: 0, midare: 0, moves: 0 };
   const exact = t => new RegExp('^' + String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');

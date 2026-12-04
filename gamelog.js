@@ -104,7 +104,7 @@ const GameLog = (function(){
   function finish(outcome){
     if(!cur) return;
     const rec = Object.assign(cur, { outcome, finished: new Date().toISOString(), final: snap(),
-                                     reached: G.masses.every(m => m.off || m.current >= m.zoneLow) });
+                                     reached: G.masses.length > 0 && G.masses.every(m => m.off || m.current >= m.zoneLow) });
     cur = null; wr(GLOG_CUR, null);
     const q = (rd(GLOG_QUEUE) || []).concat([rec]).slice(-GLOG_MAXQ);
     wr(GLOG_QUEUE, q);

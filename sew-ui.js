@@ -28,11 +28,15 @@ const POW_SHORT = { weak: '弱', normal: '普', strong: '強', strongest: '最',
 
 /* ===== 状態 ===== */
 // S.g はエンジンの局面(SEW.newGame の形)。保存する時はレシピを番号にして持つ
+// gearSet: レベル・さいほう針・さいほう針の★を選んだか。初めて縫う前に選んでもらう(利用者 2026-12-03。鍛冶と同じ gear.js の画面)
+// kotsuOf: レシピのコツ(ゲームではレシピごとにつかむ)。初めてのレシピは最後に選んだ値(kotsuLast)
 let S = null;
 function defaultState(){
-  return { recipeId: null, level: 80, needle: 'light', star: 3, kotsu: true,
+  return { v: 2, recipeId: null, recipeName: null, level: 80, needle: 'light', star: 3, kotsu: true,
+           gearSet: false, kotsuOf: {}, kotsuLast: true,
            g: null, phase: 'none', turnIn: null, rec: null, move: null, pend: [], obs: {}, undo: [], msg: null, regenIn: null };
 }
+function kotsuFor(id){ return typeof S.kotsuOf[id] === 'boolean' ? S.kotsuOf[id] : S.kotsuLast !== false; }
 function cfgOf(){ return { level: S.level, needle: S.needle, star: S.star, kotsu: S.kotsu }; }
 function recipeOf(id){ return SEW_RECIPES.find(r => r.id === id) || null; }
 function rem(i){ return S.g.base[i] - S.g.cum[i]; }
@@ -41,22 +45,35 @@ function prog(i, r){ return S.g.base[i] - r; }
 function fromProg(i, v){ return S.g.base[i] - v; }
 function cellName(i){ return 'マス' + (i + 1); }
 
+// 保存の形(局面のレシピは番号だけにする)。取り消しの控え(切り替えの前の状態)も同じ形で持つ
+function stateObj(){
+  const g = S.g ? Object.assign({}, S.g, { recipe: undefined }) : null;
+  const undo = S.undo.map(u => u.full ? u : Object.assign({}, u, { g: u.g ? Object.assign({}, u.g, { recipe: undefined }) : null }));
+  return JSON.parse(JSON.stringify(Object.assign({}, S, { g, undo })));
+}
 function save(){
-  try{
-    const g = S.g ? Object.assign({}, S.g, { recipe: undefined }) : null;
-    const undo = S.undo.map(u => Object.assign({}, u, { g: u.g ? Object.assign({}, u.g, { recipe: undefined }) : null }));
-    localStorage.setItem(SKEY, JSON.stringify(Object.assign({}, S, { g, undo })));
-  }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify(stateObj())); }catch(e){}
+}
+// 保存(または控え)を戻す。局面にレシピを付け直す(控えはそれぞれ自分のレシピの番号を持つ)
+function applyState(d){
+  S = Object.assign(defaultState(), d);
+  const rec = recipeOf(S.recipeId);
+  if(!rec){ S.g = null; S.phase = 'none'; S.undo = []; return; }
+  S.recipeName = rec.name;
+  if(S.g) S.g.recipe = rec;
+  for(const u of S.undo) if(u.g) u.g.recipe = rec;
+}
+// 前の版(v なし)の保存: レベル・針・★は選んであった扱い(初めての画面は出さない)。コツは保存していたレシピにだけ入れる
+function migrate(d){
+  if(d.v >= 2) return d;
+  const k = typeof d.kotsu === 'boolean' ? d.kotsu : true;
+  return Object.assign({}, d, { v: 2, gearSet: true, kotsuLast: k, kotsuOf: d.recipeId ? { [d.recipeId]: k } : {} });
 }
 function load(){
   S = defaultState();
   let d = null; try{ d = JSON.parse(localStorage.getItem(SKEY)); }catch(e){}
-  if(!d) return;
-  Object.assign(S, d);
-  const rec = recipeOf(S.recipeId);
-  if(!rec){ S.g = null; S.phase = 'none'; S.undo = []; return; }
-  if(S.g) S.g.recipe = rec;
-  for(const u of S.undo) if(u.g) u.g.recipe = rec;
+  if(!d || typeof d !== 'object') return;
+  try{ applyState(migrate(d)); }catch(e){ S = defaultState(); }
 }
 
 /* ===== 対局の記録(鍛冶と同じ送り先。画面には出さない) ===== */
@@ -198,13 +215,18 @@ const AI = (function(){
 function newGameFor(recipe){
   // 乱数は使わない(開始時の針の効果は、起きた時に画面で入れてもらう)
   const noRng = { next: () => 1, nextInt: () => 0 };
+  S.kotsu = kotsuFor(recipe.id);
   const g = SEW.newGame(recipe, cfgOf(), noRng);
-  S.g = g; S.recipeId = recipe.id;
+  S.g = g; S.recipeId = recipe.id; S.recipeName = recipe.name;
   S.rec = null; S.move = null; S.pend = []; S.obs = {}; S.undo = []; S.msg = null; S.regenIn = null;
+  // 開始時の針の効果(奇跡の針の集中力)は対局ごと。前の対局で入れた印を残すと、次の対局でボタンが出なかった
+  S.openingDone = false; S.midare = false;
+  // 前の盤で始めた計算の結果は捨てる(計算の番号を進める)
+  CALC_SEQ++; setBusy(false);
   enterTurn();
 }
 // ターンの始めに要る入力を決める
-function enterTurn(){
+function enterTurn(kept){
   const g = S.g;
   const exp = SEW.expectedPower(g);
   const t = g.turn + 1;
@@ -224,6 +246,7 @@ function enterTurn(){
     else tin.needRegen = g.cum.some(c => c > 0);
   }
   if(trait === 'light') tin.needGlow = g.base.some((b, i) => b - g.cum[i] >= SEW.P.yellow + 1);
+  if(kept){ tin.power = kept.power; tin.shiftCrit = kept.shiftCrit; tin.sure = true; tin.picked = true; }
   S.turnIn = tin; S.phase = 'turn'; S.rec = null; S.move = null; S.pend = []; S.obs = {};
   maybeStartTurn();
   // ぬいパワーが分からない(「？」・シフトの後)時は、選ぶ画面を開く(マスの値の入力と同じく、自分で開く)
@@ -247,7 +270,8 @@ function maybeStartTurn(force){
 }
 let CALC_SEQ = 0;
 function calcRec(){
-  S.rec = null; renderAll();
+  // 計算の前に保存する(最後の値を入れてすぐ閉じても、入れた値とターンの進みが残るように。開き直した時は起動の処理が計算し直す)
+  S.rec = null; renderAll(); save();
   const g = S.g, my = ++CALC_SEQ;
   setBusy(true);
   AI.choose(g, cfgOf()).then(m => {
@@ -271,13 +295,15 @@ function regenNext(g, sk){
 function useMove(m){
   if(!m) return;
   const g = S.g;
-  if(m.finish){ askOutcome(() => resetToRecipe(), predictedOutcome()); return; }
+  if(m.finish){ withOutcome(() => resetToRecipe(), predictedOutcome()); return; }
   const sk = SEW.SKILL[m.skill];
   const cost = SEW.costOf(g, sk);
-  if(cost > g.focus){ alert('集中力が足りません'); return; }
+  if(cost > g.focus) return;          // 集中力の足りない手は押せない(推奨手は足りる手だけ・別の手の一覧は押せない見た目)
   pushUndo();
   S.move = { skill: m.skill, anchor: m.anchor || null, rec: !!(S.rec && S.rec.skill === m.skill && JSON.stringify(S.rec.anchor || null) === JSON.stringify(m.anchor || null)) };
   SewLog.ev('move', { sk: sk.name, anchor: m.anchor || null, rec: S.move.rec, recSk: S.rec && !S.rec.finish ? SEW.SKILL[S.rec.skill].name : (S.rec ? 'しあげる' : null), cost });
+  // 記録が始まったら、切り替え・最初から の前の状態には戻さない(戻すと、別の盤に今の記録が付く)
+  S.undo = S.undo.filter(u => !u.full);
   if(sk.kind === 'sew'){
     S.pend = SEW.targetsOf(g, sk, m.anchor).map(([i, mul]) => ({ i, mul, kind: 'sew', aim: sk.aim === true }));
   } else if(sk.kind === 'hogushi'){
@@ -331,7 +357,8 @@ function finishMove(){
   const g = S.g, m = S.move;
   const sk = SEW.SKILL[m.skill];
   const res = SEW.applyMove(g, { skill: m.skill, anchor: m.anchor }, cfgOf(), { remains: S.obs });
-  if(!res.ok){ alert('この手は使えません(集中力が足りないか、当たるマスがありません)'); undoLast(true); return; }
+  // 使えない手(集中力が足りない・当たるマスが無い)は、画面からは選べない。起きた時は何もしないで、使う前に戻す
+  if(!res.ok){ undoLast(true); return; }
   S.midare = false;
   S.msg = null;
   enterTurn();
@@ -383,7 +410,7 @@ function openCell(i){
   updNum(); document.getElementById('numModal').classList.add('show');
 }
 function openNum(kind){
-  if(!S.g) return;
+  if(!S.g || (kind === 'focus' && S.phase === 'input')) return;   // 結果の入力中の集中力は直せない(renderHeader)
   NUM = { kind, buf: '', neg: false };
   document.getElementById('numTitle').textContent = kind === 'focus' ? '残り集中力' : '';
   const box = document.getElementById('numCand');
@@ -407,9 +434,13 @@ function updNum(){
   if(!NUM) return;
   document.getElementById('numVal').textContent = (NUM.neg ? '−' : '') + (NUM.buf || '0');
   const sg = document.getElementById('nSign'); if(sg) sg.classList.toggle('on', NUM.neg);
+  // 今の値(マスは進み)を下に出し、数字を入れるまでは「決定」を押せなくする(鍛冶の入力の画面と同じ「現在」)
+  const cur = !S.g ? null : NUM.kind === 'focus' ? S.g.focus : NUM.i !== undefined ? prog(NUM.i, rem(NUM.i)) : null;
+  document.getElementById('numRes').textContent = cur === null ? '' : `現在 ${cur}`;
+  document.getElementById('nOk').disabled = !NUM.buf;
 }
 function ncommit(){
-  if(!NUM) return;
+  if(!NUM || !NUM.buf) return;
   const v = (NUM.neg ? -1 : 1) * (parseInt(NUM.buf || '0', 10));
   if(NUM.kind === 'focus'){ if(v >= 0){ S.g.focus = v; } closeNum(); afterEdit(); return; }
   if(NUM.kind === 'cell'){ setCell(NUM.i, fromProg(NUM.i, v), null); return; }
@@ -463,7 +494,7 @@ function afterEdit(){
 
 /* ===== ターンの始めの入力 ===== */
 function openPower(){
-  if(!S.g) return;
+  if(!S.g || S.phase === 'input') return;      // 結果の入力中は直せない(欄も押せない見た目にしてある)
   const t = S.turnIn, cur = S.phase === 'turn' ? (t && t.power) : S.g.power;
   const row = document.getElementById('powRow');
   // ターンの始めは、会心×２がシフトで出たかは局面で決まるので1つにする。手直しの時は分けて選ぶ
@@ -477,7 +508,7 @@ function closePower(){ document.getElementById('powModal').classList.remove('sho
 function setPower(p, shiftCrit){
   closePower();
   const sc = p === 'critx2' ? (shiftCrit === null ? !!(S.g.forced) : shiftCrit) : false;
-  if(S.phase === 'turn'){ S.turnIn.power = p; S.turnIn.shiftCrit = sc; S.turnIn.sure = true; maybeStartTurn(); return; }
+  if(S.phase === 'turn'){ S.turnIn.power = p; S.turnIn.shiftCrit = sc; S.turnIn.sure = true; S.turnIn.picked = true; maybeStartTurn(); return; }
   if(S.phase === 'move'){ S.g.power = p; S.g.shiftCrit = sc; S.g.randomCrit = p === 'critx2' && !sc; SewLog.ev('fixPower', { power: p }); calcRec(); }
 }
 function setGlow(i){
@@ -538,7 +569,8 @@ function pickOther(id){
     let h = `<div class="oth-grid" style="grid-template-columns:repeat(${g.cols},1fr)">`;
     for(let r = 1; r <= g.rows; r++) for(let c = 1; c <= g.cols; c++){
       const i = g.cellAt[r * 8 + c];
-      h += i === undefined ? '<button class="void" disabled></button>' : `<button onclick="pickOtherCell(${r},${c})">${i + 1}</button>`;
+      const none = sk.kind === 'sew' && !SEW.targetsOf(g, sk, { r, c }).length;
+      h += i === undefined ? '<button class="void" disabled></button>' : `<button onclick="pickOtherCell(${r},${c})"${none ? ' disabled' : ''}>${i + 1}</button>`;
     }
     document.getElementById('otherBody').innerHTML = h + '</div>';
     return;
@@ -555,10 +587,22 @@ function pushUndo(){
 function undoLast(silent){
   const u = S.undo.pop();
   if(!u) return;
+  if(u.full){
+    // レシピの切り替え・最初から・しあげた の前の状態(記録が始まる前だけ積む。withOutcome)
+    closeNum();
+    applyState(u.full);
+    CALC_SEQ++; setBusy(false);
+    if(S.phase === 'move' && !S.rec){ calcRec(); return; }
+    renderAll(); save();
+    return;
+  }
   S.g = u.g; S.g.recipe = recipeOf(S.recipeId);
   S.phase = u.phase; S.turnIn = u.turnIn; S.rec = u.rec; S.move = null; S.pend = []; S.obs = {}; S.midare = false; S.regenIn = null;
   if(!silent) SewLog.ev('undo', {});
   closeNum();
+  // 計算中に戻した時は、戻す前の局面で始めた計算の結果を捨てる(戻した局面に古い推奨が付かないように)
+  CALC_SEQ++; setBusy(false);
+  if(S.phase === 'move' && !S.rec){ calcRec(); return; }
   renderAll(); save();
 }
 
@@ -581,15 +625,38 @@ function chooseOutcome(o){
   if(next) next();
 }
 function resetToRecipe(){ const r = recipeOf(S.recipeId); if(r) newGameFor(r); else { S.g = null; S.phase = 'none'; renderAll(); save(); } }
+// 記録が始まる前(1手目を使う前)の切り替え・最初から・しあげた は、すぐ行い「取り消す」で前の状態に戻せる(確かめの画面は出さない)。
+// 記録が始まった後は、結果を選んでから行う(利用者の指示の記録のため)。選んだ結果で記録を閉じるので、取り消しでは戻さない(鍛冶と同じ)
+function withOutcome(fn, pred){
+  if(SewLog.active()){ askOutcome(fn, pred); return; }
+  let snap = null;
+  if(S.g){ snap = stateObj(); snap.undo = snap.undo.filter(u => !u.full); }   // 控えの中の控えは持たない(1つ前まで戻せる)
+  fn();
+  if(snap){ S.undo.push({ full: snap }); renderAll(); save(); }
+}
+// 盤を始めた時のままか(最初から を押しても何も変わらない時は、ボタンを押せない見た目にする)
+function boardTouched(){
+  const g = S.g;
+  if(!g) return false;
+  if(g.turn > 0 || SewLog.active() || g.cum.some(c => c > 0) || S.openingDone || g.hsCharged || g.muga) return true;
+  const g0 = SEW.newGame(g.recipe, cfgOf(), { next: () => 1, nextInt: () => 0 });
+  return g.focus !== g0.focus || g.cycleIdx !== g0.cycleIdx;
+}
 function confirmReset(){
-  if(!S.g) return;
-  if(SewLog.active()){ askOutcome(() => resetToRecipe()); return; }
-  resetToRecipe();
+  if(!S.g || !boardTouched()) return;
+  withOutcome(() => resetToRecipe());
 }
 
 /* ===== レシピの選択 ===== */
 let PICK = { cat: null, band: null };
-function openPicker(){ PICK = { cat: null, band: null }; document.getElementById('pkSearch').value = ''; renderPicker(); document.getElementById('pickModal').classList.add('show'); }
+// 開いた時は今のレシピの段から(鍛冶と同じ)
+function openPicker(){
+  const r = S.g && S.g.recipe;
+  PICK = r ? { cat: r.category, band: bandOf(r) } : { cat: null, band: null };
+  document.getElementById('pkSearch').value = '';
+  renderPicker();
+  document.getElementById('pickModal').classList.add('show');
+}
 function closePicker(){ document.getElementById('pickModal').classList.remove('show'); }
 function bandOf(r){ const b = Math.floor((r.equipLevel - 1) / 10); return [b * 10 + 1, b * 10 + 10]; }
 function recipeBtn(r){
@@ -627,51 +694,81 @@ function renderPicker(){
   const rs = list.filter(r => r.equipLevel >= PICK.band[0] && r.equipLevel <= PICK.band[1]).sort((a, b) => b.equipLevel - a.equipLevel || a.id - b.id);
   body.innerHTML = `<div class="pk-list">${rs.map(recipeBtn).join('')}</div>`;
 }
+// レシピを選んだ。今と同じレシピなら何もしない(やり直す時は「最初から」)。
+// レベル・さいほう針・★をまだ選んでいなければ、縫い始める前に選んでもらう(閉じたら何も変えない)
 function chooseRecipe(id){
   closePicker();
   const r = recipeOf(id);
-  if(!r) return;
-  const go = () => { newGameFor(r); };
-  if(S.g && SewLog.active()){ askOutcome(go); return; }
-  go();
+  if(!r || (S.g && id === S.recipeId)) return;
+  const go = gear => withOutcome(() => { if(gear) setGear(gear); newGameFor(r); });
+  if(S.gearSet) go(null); else openGear('始める', go);
 }
 
 /* ===== 設定 ===== */
-function readSettings(){
-  S.level = Math.max(1, Math.min(80, parseInt(document.getElementById('s-level').value, 10) || 80));
-  S.needle = document.getElementById('s-needle').value;
-  S.star = parseInt(document.getElementById('s-star').value, 10);
-  S.kotsu = document.getElementById('s-kotsu').value === '1';
+// レベルとさいほう針の画面(gear.js。鍛冶と同じ部品)
+function openGear(okLabel, onOk){
+  GearSheet.open({ title: 'レベルとさいほう針', levelLabel: 'さいほう職人のレベル', toolLabel: 'さいほう針',
+    level: S.gearSet ? S.level : null, tool: S.gearSet ? S.needle : null, star: S.gearSet ? S.star : null,
+    okLabel, onOk: (level, tool, star) => onOk({ level, tool, star }) });
 }
-function applySettings(){
-  const before = S.g && !SewLog.active() && S.g.turn === 0;
-  readSettings();
-  // 打ち始める前なら、集中力も設定に合わせて作り直す
-  if(before){ const r = recipeOf(S.recipeId); if(r){ newGameFor(r); return; } }
+function setGear(g){ S.level = g.level; S.needle = g.tool; S.star = g.star; S.gearSet = true; }
+// 設定の欄から直す。縫い始める前なら、集中力も新しい設定で作り直す。縫い始めた後は、集中力は今の値(ゲームに合わせた値)のまま
+function openGearEdit(){
+  if(!S.g) return;
+  openGear('決定', g => {
+    const before = [S.level, S.needle, S.star].join('/');
+    const fresh = !SewLog.active() && S.g.turn === 0;
+    setGear(g);
+    if(before === [S.level, S.needle, S.star].join('/')) return;
+    if(fresh){ const r = recipeOf(S.recipeId); if(r){ newGameFor(r); return; } }
+    if(S.phase === 'move') calcRec(); else { renderAll(); save(); }
+  });
+}
+// このレシピのコツ(レシピごとに覚える)
+function onKotsuChange(v){
+  if(!S.g) return;
+  S.kotsu = v === '1'; S.kotsuOf[S.recipeId] = S.kotsu; S.kotsuLast = S.kotsu;
   if(S.phase === 'move') calcRec(); else { renderAll(); save(); }
-}
-function syncSettings(){
-  document.getElementById('s-level').value = S.level;
-  document.getElementById('s-needle').value = S.needle;
-  document.getElementById('s-star').value = String(S.star);
-  document.getElementById('s-kotsu').value = S.kotsu ? '1' : '0';
 }
 
 /* ===== 描画 ===== */
 function renderAll(){ renderHeader(); renderBoard(); renderRec(); renderInput(); renderSkills(); syncPrimary(); }
+// さいほう針のゲームでの名前。プラチナ・超は「の」が付かない(道具鍛冶の品名「プラチナさいほう針」「超さいほう針」と同じ)
+function needleName(id){ const n = SEW.NEEDLES[id] ? SEW.NEEDLES[id].name : id; return /^(プラチナ|超)$/.test(n) ? n + 'さいほう針' : n + 'のさいほう針'; }
+// 見出しの種類と布を、レシピ名の前に2段の小さな字で出す(1行に並べるとレシピ名が切れる。鍛冶と同じ作り)
+function setGrp(el, lines){
+  el.replaceChildren(...lines.map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+}
 function renderHeader(){
   const g = S.g, r = g ? g.recipe : null;
-  document.getElementById('v-grp').textContent = r ? `${CAT_JA[r.category]}・${CLOTH_JA[r.cloth]}` : 'レシピ';
+  setGrp(document.getElementById('v-grp'), r ? [CAT_JA[r.category], CLOTH_JA[r.cloth]] : ['レシピ']);
   document.getElementById('v-name').textContent = r ? r.name : '選んでください';
-  document.getElementById('v-focus').textContent = g ? g.focus : '—';
+  // 結果の入力中は、ゲームでは使った手の集中力が引かれている。エンジンは値がそろってから引くので、画面は引いた後の値を出し、
+  // 集中力・ぬいパワーは直せなくする(入力中に直すと、そろった時に同じ手の分をもう一度引いてしまう・ぬいパワーは変わらなかった)
+  const inp = !!g && S.phase === 'input';
+  const used = inp && S.move && S.move.skill ? SEW.costOf(g, SEW.SKILL[S.move.skill]) : 0;
+  document.getElementById('v-focus').textContent = g ? g.focus - used : '—';
   const pw = !g ? '—' : S.phase === 'turn' ? (S.turnIn && S.turnIn.power ? SEW.POWER_JA[S.turnIn.power] : '？') : SEW.POWER_JA[g.power];
   document.getElementById('v-power').textContent = pw;
-  document.getElementById('v-gear').textContent = `${SEW.NEEDLES[S.needle].name}の針★${S.star} / Lv${S.level}${S.kotsu ? '' : ' / コツなし'}`;
+  document.getElementById('st-focus').classList.toggle('off', !g || inp);
+  document.getElementById('st-power').classList.toggle('off', !g || inp);
+  // 設定の見出しと「レベルとさいほう針」の欄(何の★かを書く。前は「できのよさ」だけで、何の★か分からなかった)
+  // 「奇跡のさいほう針★3 / さいほう職人Lv80」(何の★か・何のレベルかを書く。鍛冶の「光のハンマー★3 / 武器鍛冶Lv80」と同じ形)
+  const gear = S.gearSet ? `${needleName(S.needle)}★${S.star} / さいほう職人Lv${S.level}` : '';
+  document.getElementById('v-gear').textContent = gear + (g && !S.kotsu ? ' / コツなし' : '');
+  document.getElementById('v-gear2').textContent = gear || '—';
+  // レシピを選ぶまでは、盤に関わる欄・ボタンは押せない見た目にする(押しても何も起きないため)
+  document.getElementById('s-gear').disabled = !g;
+  const ko = document.getElementById('s-kotsu');
+  ko.disabled = !g; ko.value = S.kotsu ? '1' : '0';
+  document.getElementById('resetBtn').disabled = !g || !boardTouched();
+  document.getElementById('skAcc').style.display = g ? '' : 'none';
   // 必殺: なし → (チャージが来たら選ぶ)チャージ → (使う)効果中。職人Lvが足りない時は欄を出さない
   const hsBox = document.getElementById('hsBox');
   hsBox.style.display = S.level >= SEW.SKILL.muga.lv ? '' : 'none';
   document.getElementById('v-hs').textContent = g ? HS_LABEL[hsKey()] : '—';
   hsBox.classList.toggle('on', !!g && (g.hsCharged || g.muga));
+  hsBox.classList.toggle('off', !g || S.phase === 'input');
   // 札は今の状態だけを出す(精神統一の固定・虹布の特性のターン)。先の予告や、入力の画面で分かることは出さない
   const bd = [];
   if(g){
@@ -688,7 +785,7 @@ function renderHeader(){
 const HS_LABEL = { none: 'なし', charged: 'チャージ', active: '効果中' };
 function hsKey(){ const g = S.g; return !g ? 'none' : g.muga ? 'active' : g.hsCharged ? 'charged' : 'none'; }
 function openHS(){
-  if(!S.g) return;
+  if(!S.g || S.phase === 'input') return;     // 結果の入力中は直せない(欄も押せない見た目。集中力・ぬいパワーと同じ)
   const k = hsKey();
   document.querySelectorAll('#hsModal .hs-opt').forEach(b => b.classList.toggle('cur', b.dataset.hs === k));
   document.getElementById('hsModal').classList.add('show');
@@ -734,11 +831,14 @@ function renderBoard(){
     const i = g.cellAt[r * 8 + c];
     if(i === undefined){ h += '<div class="scell void"></div>'; continue; }
     const v = S.phase === 'input' && S.obs[i] !== undefined ? S.obs[i] : i === rgCell && rgRem !== null ? rgRem : rem(i);
-    const mOff = midareFull && !midareDoneSet.has(i) && !regenOnly(i), off = (pick && !pick.has(i)) || mOff;
+    const mOff = midareFull && !midareDoneSet.has(i) && !regenOnly(i);
+    // 結果の入力中(みだれぬい・戻ったマスを選ぶ間を除く)は、入力を待つマスと入れたマスだけ押せる(tapCell と同じ)
+    const inOff = S.phase === 'input' && !S.midare && !rgWait && !S.pend.some(p => p.i === i) && S.obs[i] === undefined && !regenOnly(i);
+    const off = (pick && !pick.has(i)) || mOff || inOff;
     const cls = ['scell', Math.abs(v) <= SEW.P.yellow ? 'yellow' : v < 0 ? 'red' : '',
                  tg.has(i) ? 'tg' : '', i === anchor ? 'anchor' : '', pend.has(i) ? 'pend' : '',
                  pick ? (pick.has(i) ? 'pick' : 'dis') : '', midareDoneSet && midareDoneSet.has(i) ? 'done' : '',
-                 mOff ? 'dis' : ''].filter(Boolean).join(' ');
+                 mOff || inOff ? 'dis' : ''].filter(Boolean).join(' ');
     const tags = (g.glow === i && S.phase !== 'turn' ? '<span class="tag glow">光</span>' : '') + (g.shitsuke[i] ? '<span class="tag shi">しつけ</span>' : '')
                + (i === rgCell ? '<span class="tag regen">再生</span>' : '');
     h += `<button class="${cls}" onclick="tapCell(${i})"${off ? ' disabled' : ''}><span class="no">${i + 1}${pend.has(i) ? '<span class="in">入力</span>' : ''}</span><span class="rem">${prog(i, v)}</span><span class="goal">/${g.base[i]}</span>`
@@ -751,8 +851,10 @@ function renderBoard(){
   document.getElementById('ssum').innerHTML = yel < g.n ? ''
     : `誤差の合計 <b class="${j.total <= T ? 'ok' : 'ng'}">${j.total}</b><span class="ssub">★3 は ${T} 以下</span>`;
   // 何ターン目かと、ぬいパワーの順番(印が今の位置。押すと直せる)
+  // 結果の入力中は位置を直せない(setCycleIdx)ので、押せない見た目にする
+  const cycOff = S.phase === 'input' ? ' disabled' : '';
   document.getElementById('cycle').innerHTML = `<span class="cyc-t">${g.turn + 1}ターン目</span>`
-    + g.cycle.map((p, k) => `<button class="${k === g.cycleIdx ? 'now' : ''}${p === 'unknown' ? ' q' : ''}" onclick="setCycleIdx(${k})">${POW_SHORT[p]}</button>`).join('');
+    + g.cycle.map((p, k) => `<button class="${k === g.cycleIdx ? 'now' : ''}${p === 'unknown' ? ' q' : ''}" onclick="setCycleIdx(${k})"${cycOff}>${POW_SHORT[p]}</button>`).join('');
 }
 // 盤の上で「ここ」と示すマス: 特技の形が布に収まるようにずらした後の起点(ゲームで選ぶマス。たすきぬいは左下・逆たすきぬいは右下・
 // 滝のぼりは下・水平ぬいと大滝のぼりは真ん中)。推奨手の起点は、同じマスに当たる手のうち左上から探して最初に見つけた位置のままで、
@@ -775,7 +877,13 @@ function setCycleIdx(k){
   pushUndo();
   g.cycleIdx = k;
   SewLog.ev('fixCycle', { idx: k });
-  if(S.phase === 'turn') enterTurn(); else { renderAll(); save(); }
+  // 技を選ぶ段階で直した時は、推奨手を計算し直す(先読みは順番の位置から先のぬいパワーを使う。sew-ai.js)。
+  // ターンの始めに直した時は、ターンの入力を順番から決め直す。ただし、ゲームを見て自分で選んだぬいパワーは残す
+  // (順番から補った値より、見た値の方が確か)
+  if(S.phase === 'turn'){
+    const t = S.turnIn, kept = t && t.picked ? { power: t.power, shiftCrit: t.shiftCrit } : null;
+    enterTurn(kept);
+  } else calcRec();
 }
 // 盤から選ぶマス(ターンの始めの光ったマス・再生したマス、手を使った直後の再生したマス)。選ぶ場面でなければ null
 function pickable(){
@@ -806,7 +914,9 @@ function tapCell(i){
     if(regenOnly(i)){ openCell(i); return; }        // 縫っていないのに戻ったマスの値(入れた後も押して直せる)
   }
   if(S.phase === 'input' && S.midare){ if(S.obs[i] === undefined && midareLeft() <= 0) return; openCell(i); return; }
-  if(S.phase === 'input' && S.pend.some(p => p.i === i)){ openCell(i); return; }
+  // 結果の入力中は、入力を待つマスと入れたマス(直す時)だけ。ほかのマスは盤で押せない見た目にしてある
+  // (前は押して入れられたが、縫う手では当たるマス以外の値は使われず、入れた値が消えていた)
+  if(S.phase === 'input'){ if(S.pend.some(p => p.i === i) || S.obs[i] !== undefined) openCell(i); return; }
   openCell(i);       // 手直し
 }
 function moveText(m){
@@ -822,13 +932,16 @@ function moveText(m){
 function renderRec(){
   const el = document.getElementById('rec');
   const g = S.g;
-  if(!g){ el.innerHTML = '<div class="rec-empty">レシピを選んでください</div>'; return; }
+  if(!g){ el.innerHTML = ''; return; }        // レシピを選ぶことは主ボタン(「レシピを選ぶ」)で分かる
   if(S.phase === 'turn'){ el.innerHTML = ''; return; }        // ターンの始めの入力は、下の欄と主ボタンで分かる
   if(S.phase === 'input'){ el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(S.move)}</div></div>`; return; }
   if(!S.rec){ el.innerHTML = '<div class="rec-empty">計算中…</div>'; return; }
   const m = S.rec, sk = m.finish ? null : SEW.SKILL[m.skill];
   const cost = sk ? SEW.costOf(g, sk) : 0;
-  const sub = m.finish ? (m.why || '') : `消費 ${cost}` + (m.why ? `・${m.why}` : '');
+  // 理由は、読んで分かるもの(★3の範囲・集中力切れ・この後ずっと会心率2倍 など)だけを出す。
+  // 数字の入った理由(精神統一の「固定の得 1.2」「削りが残り 85」)は推奨手の中の値で、見ても使えないので出さない
+  const why = m.why && !/\d/.test(m.why) ? m.why : '';
+  const sub = m.finish ? why : `消費 ${cost}` + (why ? `・${why}` : '');
   const p = Number.isFinite(m.pStar3) ? `<div class="rec-p">★3 の見込み ${Math.round(m.pStar3 * 100)}%</div>` : '';
   el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(m)}</div><div class="rec-sub">${sub}</div>${p}</div>`;
 }
@@ -910,11 +1023,15 @@ function onPrimary(){ const b = document.getElementById('calcBtn'); if(b._run) b
 
 /* ===== 起動 ===== */
 load();
-syncSettings();
-for(const id of ['s-level', 's-needle', 's-star', 's-kotsu']) document.getElementById(id).addEventListener('change', applySettings);
+save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページがレシピの名前を出せるように)
+// 盤が読めない(レシピが無くなった)のに縫いかけの記録が残っていたら、その記録は結果「不明」で閉じる(次の対局の記録に混ぜない)
+if(!S.g && SewLog.active()) SewLog.finish('不明');
+document.getElementById('s-kotsu').addEventListener('change', e => onKotsuChange(e.target.value));
 renderAll();
 if(S.g && S.phase === 'move' && !S.rec) calcRec();
 GameLog.flush();
+// レシピを選ぶまでは、選ぶ画面を開いて出す(鍛冶と同じ)
+if(!S.g) openPicker();
 
 // 設定欄の一番下に、届いている版を出す(鍛冶の画面と同じ)
 (function(){
