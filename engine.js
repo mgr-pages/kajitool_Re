@@ -530,7 +530,7 @@ const ITEM_PARAM_ADD = {
   ラッシュグローブ: { far: 3.75 },
   ラッシュバンド: { boostPlan: 0 },
   ラッシュボトム: { psEff: 2 },
-  スパイラルダガー: { turn: 5, land: 3, cap: 24, adv: 1.5, heat: 1, pr: 2.4, te: 7.5, ov: 6, rush: 0, center: 4.5, litReady: 100 },
+  スパイラルダガー: { turn: 5, land: 3, cap: 24, adv: 1.5, heat: 1, pr: 2.4, te: 7.5, ov: 6, rush: 0, center: 4.5, litReady: 100, allocateEnd: 1 },   // allocateEnd は影星の短刀の上(V5.40)
   レーザーエッジ: { pr: 0.2 },
   機甲兵のこて: { effK: 2 },
   ガナドールバンド: { heat: 4 },
@@ -538,7 +538,23 @@ const ITEM_PARAM_ADD = {
   // 影星の短刀(短剣・2マス・許容誤差0): 2マス残りの総当たり(ldp2)。もう1マスに残す集中力は少なめ(ldp2R 0.1・ldp2C 25)。
   //   先読み無し・同じ局どうし: 種66・1000局 26.8% → 30.3%(片方だけ 169対204)/ 種77・2000局 28.5% → 31.4%(352対410、z=2.10)。
   //   残す集中力を多くすると(ldp2R 0.2〜0.3・ldp2C 15〜25)−5〜−9pt と悪くなる(仕上げの集中力を削る)。
-  影星の短刀: { ldp2: 1, ldp2B: 0, ldp2R: 0.1, ldp2C: 25 },
+  // 2026-12-04(V5.40): 2マスの短剣3品に、残り2マスへの集中力の配り方の計算(allocateEnd。最後の1マスの総当たりも残り360まで)。
+  //   先読み無し・同じ局どうし(選ぶ種 → 確かめの種 → 測った種。前 → 後、片方だけ大成功、z):
+  //   ヴェーレダガー 種12301・500局 28.8% → 39.6%(67対121、z=3.94)→ 種12601・1000局 30.6% → 38.4%(170対248、z=3.82)→
+  //     種30001・1000局 32.9% → 36.6%(176対213、z=1.88)/
+  //   スパイラルダガー 種12301 51.4% → 62.4%(73対128、z=3.88)→ 種12601 53.3% → 61.6%(149対232、z=4.25)→
+  //     種30001 55.2% → 63.2%(153対233、z=4.07)/
+  //   影星の短刀 種12301 30.6% → 35.0%(89対111、z=1.56)→ 種12611・1500局 31.4% → 37.5%(236対328、z=3.87)→
+  //     種30001 32.7% → 36.4%(168対205、z=1.92)。
+  //   入れていない: 奇跡のさいほう針(種12301 z=−2.11)・光のさいほう針(−1.26)・超さいほう針(選ぶ種 z=2.21 → 確かめ z=1.46)・
+  //   聖王のナイフ(−0.53)。
+  影星の短刀: { ldp2: 1, ldp2B: 0, ldp2R: 0.1, ldp2C: 25, allocateEnd: 1 },
+  ヴェーレダガー: { allocateEnd: 1 },
+  // 2026-12-04(V5.40): 序中盤に、まとめ打ちできるマスを残して寄せに使う集中力を抑える(groupBudget)。50%未満の37商材で選んだ。
+  //   蛮災の鎌 種12701・500局 33.0% → 43.2%(81対132、z=3.49)→ 種12801・1500局 37.1% → 40.0%(283対327、z=1.78)→
+  //     種30001・1000局 37.8% → 44.9%(187対258、z=3.37)。
+  //   全商材には効かない(37商材で z=0.68。ネビュラスブレード 32.6% → 21.0%、z=−4.14)。
+  蛮災の鎌: { groupBudget: 1 },
   // 2026-10-09: 50%未満の候補69商材に、同じ ldp2(R0.1・C25・B0)を先読み無し・同じ局どうしで当て(種44・1000局)、
   //   選ぶのに使っていない種55・2000局でも z≥2 だった7商材に入れた(種55: 前 → 後、片方だけ大成功、z)。
   //   聖王のナイフ 42.5% → 52.9%(347対556、z=6.96)・ゴシックハット 49.8% → 55.5%(238対351、z=4.66)・
@@ -642,14 +658,21 @@ const ITEM_MC = {
 //   (先読みありの率は、実戦の記録がある商材だけ測る(利用者の指示 2026-10-10)。それ以外は「検証中」と簡易の値)
 //   光のさいほう針・奇跡のさいほう針は、V2.80 で打ち方を変えた(ldp2・2マス同時の罠)ので、先読みありで測り直すまで目安を外して
 //   「検証中」にした(利用者の指示 2026-10-10)。上の値は V2.60 のエンジンのもの。
-const PRESET_RATES = { kagayaki:75, amatsuyu:70, hidane:85, kimonsho:75, bloom:65, orb:75, yumon:40, kajihammer:85, maoulamp:70,
-  守護竜のつるぎ:55, はやぶさの剣改:60, 聖域の額当て:70, あくまの錬金ツボ:80, 光の錬金ツボ:85,
-  光のフライパン:85, 聖域のこて:70, 聖域の闘衣下:70, 光の錬金ランプ:70 };
+// V5.40(2026-12-04)で、残り2マスの仕上げの打ち方(pairFinish・jointFinish・jointModori)を全商材の既定にした。下の18商材も、
+//   先読み無し・種30001・各1000局で 15〜72% の局の結果が変わった(打ち方が変わった)ので、先読みありで測り直すまで全部「検証中」に
+//   戻した(利用者の決まり)。最適化を続けている間は測り直しても無駄になるので、打ち方が落ち着いてから測る。外す前の目安:
+//   kagayaki 75・amatsuyu 70・hidane 85・kimonsho 75・bloom 65・orb 75・yumon 40・kajihammer 85・maoulamp 70・
+//   守護竜のつるぎ 55・はやぶさの剣改 60・聖域の額当て 70・あくまの錬金ツボ 80・光の錬金ツボ 85・光のフライパン 85・聖域のこて 70・
+//   聖域の闘衣下 70・光の錬金ランプ 70。
+const PRESET_RATES = {};
 for(const k of Object.keys(PRESET_RATES)) if(PRESETS[k]) PRESETS[k].rate = PRESET_RATES[k];
 // 先読みをしない打ち方(貪欲)の大成功率(%)。商材の選択欄に「簡易 ◯%」と薄い字で出す参考値(利用者の指示)。
 // 先読みありの目安(PRESET_RATES)は実際に近い値、こちらは全商材を速く測れる簡易の値。先読みが無い分、多くの商材で低めに出る。
-// 測り方: 職人Lv80・光のハンマー★3・乱数テープ・種44・各1000局(95%の範囲は ±3pt ほど)。V3.00 のエンジン(全商材を測り直した)。
+// 測り方: 職人Lv80・光のハンマー★3・乱数テープ・種44・各1000局(95%の範囲は ±3pt ほど)。V5.40 のエンジン(全商材を測り直した)。
 // 推奨手を変えたら node tools/greedy-rates.js --write 1 で測り直して置き換える。
+// V5.40(2026-12-04、残り2マスの仕上げの見直し)で全179商材を測り直した: 平均 55.7 → 57.8%・50%未満 62 → 53・60%未満 112 → 99・
+//   70%未満 154 → 148(前の値は、それぞれの商材を最後に測った版のもの)。
+// 下の V4.01〜V5.30 の記録は、V5.40 の測り直しの前の経緯。
 // Ver.8.1 の防具10商材(2026-10-16 に追加)は、V4.01 のエンジンで同じ測り方(種44・各1000局)で測って足した。
 // 2026-10-17 に装備Lv135 の見直しで重みを変えた6商材(機甲兵のレシーバー・ラッシュバンド・ラッシュボトム・ラッシュシューズ・
 // スパイラルダガー・メタリオンスピア)と、3回目の3商材(レーザーエッジ・機甲兵のこて・スパイラルダガー)・4回目の2商材(ラッシュグローブ・ラッシュシューズ)は、
@@ -657,42 +680,42 @@ for(const k of Object.keys(PRESET_RATES)) if(PRESETS[k]) PRESETS[k].rate = PRESE
 // そのうち重みの組を入れた4商材(機甲兵のグリーブ・こて、ラッシュシューズ・ジャケット)は、入れた後に同じ測り方で測り直した。
 // 2026-11-24 にマス1 の値を直したコスモスアーマー上(140-149 → 220-229)は、直した後に同じ測り方で測り直した(直す前は 53.7%)。
 const PRESET_GREEDY = {
-  奇跡の鍛冶ハンマー:59.2, kajihammer:76.8, 奇跡のさいほう針:60.5, 光のさいほう針:61.3, 奇跡の木工刀:48.8,
-  光の木工刀:56.1, 奇跡の錬金ランプ:48.3, 光の錬金ランプ:65.1, 奇跡の錬金ツボ:69.3, 光の錬金ツボ:76,
-  奇跡のフライパン:62.5, 光のフライパン:75.1, orb:66.8, amatsuyu:52.6, kagayaki:59,
-  hidane:56.1, 黄金の飾り片手剣:73.4, 黄金の飾り両手剣:62.3, 黄金の飾り短剣:79.6, 黄金の飾りヤリ:60.6,
-  黄金の飾りオノ:81.7, 黄金の飾りハンマー:62.7, 黄金の飾りツメ:64.4, 黄金の飾りブーメラン:70.3, 黄金の飾りムチ:80.4,
-  黄金の飾りスティック:66.6, 黄金の飾り両手杖:69.6, 黄金の飾り棍:64.7, 黄金の飾り扇:64.5, 黄金の飾り弓:67.8,
-  黄金の飾り盾:70.6, 黄金の飾りかぶと:70.5, 黄金の飾りよろい上:67.1, 黄金の飾りよろい下:69.3, 黄金の飾りこて:82.5,
-  黄金の飾りくつ:71.3, 色飾りタイルのランプ:67.2, プラチナ鍛冶ハンマ:59, プラチナさいほう針:75.1, プラチナ木工刀:70.3,
-  プラチナ錬金ランプ:47.2, プラチナ錬金ツボ:64.9, プラチナフライパン:65.2, 超鍛冶ハンマー:59.9, 超さいほう針:69.6,
-  超木工刀:60.8, 超錬金ランプ:55.1, 超錬金ツボ:70.3, 超フライパン:78.8, maoulamp:58.8,
-  まおうのランプ呪文:60.2, あくまの錬金ツボ:57.2, あくまのツボ呪文:57.2, ぎんのルアー:54.9, プラチナルアー:56.6,
-  マデュライトルアー:58, 天使のルアー:58.3, トゲトゲルアー:51.3, やいばのルアー:51, メタスラの盾:55.3,
-  bloom:48.4, ブルバックラー:61.8, ブレスガーダー:39.7, ミニュアデスの盾:39.2, アクエリアスガード:41.7,
-  プロミネンスの盾:43.8, メテオシールド:60.1, kimonsho:59.5, みずがめの大盾:45.1, 古代鏡の大盾:46.9,
-  神樹の大盾:44.2, 天球の大盾:43.4, ゴシックミトラ:55.3, ゴシックハット:59.4, ガナドールバンド:62.6,
-  聖域の額当て:62.5, 魔衛隊士のかぶと:47.2, コスモスヘルム:45, トライドニット:58.5, 一角鬼の額当て:41.4,
-  黒夜叉のかぶと:36.5, ゴシックコート上:69.4, ゴシックビスチェ:70, ガナドールスーツ上:68.8, 聖域の闘衣上:67.3,
-  魔衛隊士のよろい上:53.9, コスモスアーマー上:48.2, トライドアーマー:35.4, 一角鬼の闘着上:45.7, 黒夜叉のよろい上:56.9,
-  げんぶの道着下:63.5, ゴシックコート下:70.7, ゴシックフリル:70.7, ガナドールスーツ下:51.2, 聖域の闘衣下:55.7,
-  魔衛隊士のよろい下:35.2, コスモスアーマー下:36.8, トライドズボン:42, 一角鬼の闘着下:49.6, 黒夜叉のよろい下:35.5,
-  ゴシックグローブ:57.1, ゴシックアーム:58.4, ガナドールグローブ:55.4, 聖域のこて:58.9, 魔衛隊士のこて:60.2,
-  コスモスのこて:52.5, トライドグローブ:55.5, 一角鬼の手甲:42.7, 黒夜叉のこて:38.8, ゴシックブーツ:70.8,
-  ゴシックニーソ:64.3, ガナドールブーツ:77.2, 聖域のブーツ:79.7, 魔衛隊士のグリーブ:45.9, コスモスグリーブ:55.2,
-  トライドブーツ:67, 一角鬼の脚半:56.1, 黒夜叉の脚甲:73, メタリオンガード:46.1, メタリオンシールド:44.9,
-  機甲兵のレシーバー:45, 機甲兵のよろい上:41.4, 機甲兵のよろい下:40.2, 機甲兵のこて:49.2, 機甲兵のグリーブ:54.7,
-  ラッシュバンド:45.3, ラッシュジャケット:51.8, ラッシュボトム:53.3, ラッシュグローブ:40.1, ラッシュシューズ:65.5,
-  鷲王の盾:59.8, はやぶさの剣改:48.4, 守護竜のつるぎ:46.1, 天馬の大剣:75.8, ネビュラスブレード:30.6,
-  聖王のナイフ:59.1, ヴェーレダガー:31, 影星の短刀:30.8, クロワランス:49.6, ミカヅチのやり:36.1,
-  ふぶきのオノ:60.3, セレーネアックス:50.8, キャンサークロー:60.8, 呪星のツメ:35.6, グリンガムのムチ:59.9,
-  ミスティカルソーン:44.4, ボルカノハンマー:67, ポラリスハンマー:37, クリスターライト:44.4, ステラトルネード:53,
-  レイヴンサイズ:48.2, yumon:38.1, メタリオンブレード:50.2, スパイラルダガー:58.3, メタリオンスピア:43.5,
-  閃帝のオノ:41.2, 鋼神のツメ:39.4, メタリオンウィップ:50, コンプレシオン:65.3, レーザーエッジ:45.4,
-  メタリオンサイズ:38.3, レオンソード:39.7, 獅子の大剣:59.3, ピスケスエッジ:45.1, アメジストライク:65.7,
-  蛮災の鎌:37.2, 不浄の滅剣:54.8, スコーピオサイス:28.7, オフビートクロー:41.6, カプリコルランス:45.4,
-  ウィズダムサイス:51, コメットソード:38.9, モアクラッシュ:57.8, セーラスサイズ:40.3, セーラスエッジ:60.8,
-  グラフィアス:50.6, メタルウィング:76.2, 魔除けの鎌:64.6, 輝天の鎌:47.2,
+  奇跡の鍛冶ハンマー:60.7, kajihammer:78.1, 奇跡のさいほう針:60.4, 光のさいほう針:61.3, 奇跡の木工刀:54.1,
+  光の木工刀:58.8, 奇跡の錬金ランプ:49.9, 光の錬金ランプ:65.9, 奇跡の錬金ツボ:69.8, 光の錬金ツボ:78.5,
+  奇跡のフライパン:62, 光のフライパン:77.1, orb:66.6, amatsuyu:53.3, kagayaki:62.2,
+  hidane:57.6, 黄金の飾り片手剣:77.9, 黄金の飾り両手剣:63.8, 黄金の飾り短剣:81.8, 黄金の飾りヤリ:59.7,
+  黄金の飾りオノ:83, 黄金の飾りハンマー:63.2, 黄金の飾りツメ:65.2, 黄金の飾りブーメラン:72.5, 黄金の飾りムチ:81.4,
+  黄金の飾りスティック:65.3, 黄金の飾り両手杖:73.6, 黄金の飾り棍:68.9, 黄金の飾り扇:65.4, 黄金の飾り弓:71.1,
+  黄金の飾り盾:75.3, 黄金の飾りかぶと:70.8, 黄金の飾りよろい上:70.5, 黄金の飾りよろい下:69.7, 黄金の飾りこて:84.2,
+  黄金の飾りくつ:76, 色飾りタイルのランプ:68.5, プラチナ鍛冶ハンマ:61.3, プラチナさいほう針:76.1, プラチナ木工刀:72.3,
+  プラチナ錬金ランプ:48, プラチナ錬金ツボ:65.7, プラチナフライパン:66, 超鍛冶ハンマー:68, 超さいほう針:69.6,
+  超木工刀:60.7, 超錬金ランプ:53.9, 超錬金ツボ:72.1, 超フライパン:80.4, maoulamp:65.3,
+  まおうのランプ呪文:65.5, あくまの錬金ツボ:58.5, あくまのツボ呪文:58.5, ぎんのルアー:55.7, プラチナルアー:57.1,
+  マデュライトルアー:60.3, 天使のルアー:60.4, トゲトゲルアー:51.3, やいばのルアー:54.1, メタスラの盾:55.6,
+  bloom:52.9, ブルバックラー:62.2, ブレスガーダー:43.9, ミニュアデスの盾:40.4, アクエリアスガード:42.9,
+  プロミネンスの盾:43.1, メテオシールド:61.3, kimonsho:60.3, みずがめの大盾:47.7, 古代鏡の大盾:48.8,
+  神樹の大盾:50, 天球の大盾:46.5, ゴシックミトラ:56.3, ゴシックハット:59.1, ガナドールバンド:64.6,
+  聖域の額当て:63.2, 魔衛隊士のかぶと:48.9, コスモスヘルム:49.6, トライドニット:59.1, 一角鬼の額当て:43,
+  黒夜叉のかぶと:40.2, ゴシックコート上:78.2, ゴシックビスチェ:75.6, ガナドールスーツ上:70.8, 聖域の闘衣上:69.1,
+  魔衛隊士のよろい上:55.9, コスモスアーマー上:49.9, トライドアーマー:36.1, 一角鬼の闘着上:47, 黒夜叉のよろい上:59.9,
+  げんぶの道着下:63.6, ゴシックコート下:74.4, ゴシックフリル:73.8, ガナドールスーツ下:52, 聖域の闘衣下:57.7,
+  魔衛隊士のよろい下:35.1, コスモスアーマー下:38.6, トライドズボン:43.7, 一角鬼の闘着下:50, 黒夜叉のよろい下:39.4,
+  ゴシックグローブ:58.1, ゴシックアーム:60.3, ガナドールグローブ:59.9, 聖域のこて:60.4, 魔衛隊士のこて:62.7,
+  コスモスのこて:55.3, トライドグローブ:58.8, 一角鬼の手甲:44.7, 黒夜叉のこて:41.9, ゴシックブーツ:75.7,
+  ゴシックニーソ:68.5, ガナドールブーツ:78.2, 聖域のブーツ:80, 魔衛隊士のグリーブ:47.5, コスモスグリーブ:58,
+  トライドブーツ:67.7, 一角鬼の脚半:58, 黒夜叉の脚甲:73.7, メタリオンガード:47.7, メタリオンシールド:48,
+  鷲王の盾:61.7, 機甲兵のレシーバー:45.2, 機甲兵のよろい上:42.6, 機甲兵のよろい下:40.6, 機甲兵のこて:53.1,
+  機甲兵のグリーブ:55.4, ラッシュバンド:47.3, ラッシュジャケット:54.7, ラッシュボトム:55.2, ラッシュグローブ:41.5,
+  ラッシュシューズ:67.7, はやぶさの剣改:50.1, 守護竜のつるぎ:51.5, 天馬の大剣:78, ネビュラスブレード:32.9,
+  聖王のナイフ:59.2, ヴェーレダガー:40, 影星の短刀:36, クロワランス:50.2, ミカヅチのやり:41.6,
+  ふぶきのオノ:62.7, セレーネアックス:51.8, キャンサークロー:61.9, 呪星のツメ:39.4, グリンガムのムチ:61.5,
+  ミスティカルソーン:44.4, ボルカノハンマー:68.7, ポラリスハンマー:38, クリスターライト:46.4, ステラトルネード:55.9,
+  レイヴンサイズ:52.2, yumon:39.6, メタリオンブレード:53.1, スパイラルダガー:62.3, メタリオンスピア:44.1,
+  閃帝のオノ:41.5, 鋼神のツメ:41.3, メタリオンウィップ:52.5, コンプレシオン:68.7, レーザーエッジ:48.2,
+  メタリオンサイズ:40, レオンソード:43.3, 獅子の大剣:60, ピスケスエッジ:47.8, アメジストライク:66.6,
+  蛮災の鎌:40.3, 不浄の滅剣:57.2, スコーピオサイス:30.4, オフビートクロー:42.2, カプリコルランス:49.5,
+  ウィズダムサイス:54.1, コメットソード:42.1, モアクラッシュ:59.5, セーラスサイズ:41.7, セーラスエッジ:63.3,
+  グラフィアス:50.8, メタルウィング:78.7, 魔除けの鎌:70, 輝天の鎌:48.1,
 };
 for(const k of Object.keys(PRESET_GREEDY)) if(PRESETS[k]) PRESETS[k].greedy = PRESET_GREEDY[k];
 
@@ -1011,6 +1034,7 @@ function modoriRedo(ms, f, t, P, cfg){
 //   (今は +0.7〜2.2秒・2〜5MB)。商材ごとのコメントにある先読みありの成績は、省力化の前の版で測った値。
 // ・候補選び(mcPrepare)は Worker で行う(mc-pool.js)。画面のスレッドで表を作ると最大4秒止まっていた。
 const LDP_TMAX = 2200, LDP_GMAX = 160, LDP_NT = LDP_TMAX / 50;     // 温度 50〜2200℃(50刻み)
+const LDP_FAR_GMAX = 360;
 const LDP_SCALE = 65535, LDP_INV = 1 / 65535;
 // 表の合計の上限。アプリ(Worker)のメモリを抑えるための値。検証のスクリプト(tools/analyze.js・tools/tune.js・tests/sim.js)は
 // 読み込んだ後に大きくする(LDP_CACHE_TEST_MB)。上限を超えると表を捨てて作り直すだけなので、上限を変えても結果は変わらない。
@@ -1021,10 +1045,14 @@ const LDP_CACHE_TEST_MB = 4096;
 const LDP_HIT_IDS = ['tataku', 'tekagen', 'nibai', 'sanbai', 'nerai', 'reppuu', 'yowanerai'];
 const LDP_CACHE = new Map();
 let IN_ROLLOUT = 0;                      // 先読みの試行の中か(mcRollout・tracedRollout が数える)
-function ldpTable(L, H, a, cfg){
+function ldpTable(L, H, a, cfg, gapMax = LDP_GMAX){
   const mod = cfg.trait === 'modori' ? modoriRange() : null;
+  // 0止まりが計算範囲に入らなければ、同じゾーン幅の表を共用できる。
+  // 戻りでは最大の残り距離から最大量戻っても負にならない位置までずらす。
+  const origin = mod ? LDP_GM_M + mod.max : 0;
+  if(!mod || L > origin){ H -= L - origin; L = origin; }
   // 使わない技(重みの ban)で表の手が変わるので、鍵に入れる(入れないと、別の商材の表と混ぜた時に手の並びがずれる)
-  const key = [L, H, a, cfg.level, cfg.hammerId, cfg.star, cfg.trait, G.kotsu === false ? 0 : 1, (PARAMS.ban || []).join('+')].join('|') + (mod ? '|' + mod.min + '|' + mod.max : '');
+  const key = [L, H, a, cfg.level, cfg.hammerId, cfg.star, cfg.trait, G.kotsu === false ? 0 : 1, (PARAMS.ban || []).join('+'), gapMax].join('|') + (mod ? '|' + mod.min + '|' + mod.max : '');
   let tb = LDP_CACHE.get(key);
   if(tb){ LDP_CACHE.delete(key); LDP_CACHE.set(key, tb); return tb; }
   const w = H - L + 1, big = a >= MAX_ERR;          // 誤差は4で頭打ちなので、許される誤差が4以上ならゾーン内はどこでも良い
@@ -1057,10 +1085,11 @@ function ldpTable(L, H, a, cfg){
     acts.push({ sk, rows });
   }
   simFirstMove = saved;
-  tb = { L, H, w, pIn, pCrit, acts, V: [], bytes: 0 };
+  tb = { L, H, w, pIn, pCrit, acts, V: [], bytes: 0, gapMax };
   if(mod){
-    tb.mod = mod; tb.GM = LDP_GM_M; tb.S = LDP_GM_M + LDP_OM + 1;
-    tb.smLo = Math.max(0, L - LDP_GM_M); tb.smHi = H + LDP_OM + mod.max; tb.smN = tb.smHi - tb.smLo + 1;
+    // 下限を越えて手前に戻っても値は0止まり。負の値に当たる距離の行は作らない。
+    tb.mod = mod; tb.GM = Math.min(L, LDP_GM_M); tb.S = tb.GM + LDP_OM + 1;
+    tb.smLo = L - tb.GM; tb.smHi = H + LDP_OM + mod.max; tb.smN = tb.smHi - tb.smLo + 1;
   }
   LDP_CACHE.set(key, tb);
   return tb;
@@ -1071,25 +1100,26 @@ function ldpQ(tb, act, ti, g, F){
   const row = act.rows[ti];
   if(row.skip || row.c > F) return -1;
   const F2 = F - row.c, V2 = tb.V[F2];
-  if(!act.sk.key) return V2[ldpIdx(row.nti, g)] * LDP_INV;
+  const stride = tb.gapMax + 1;
+  if(!act.sk.key) return V2[row.nti * stride + g] * LDP_INV;
   const L = tb.L, H = tb.H, c = L - g, r = row.r, cr = row.cr, nti = row.nti;
   let s = 0;
   for(let k = 0; k < r.length; k++){
     const v = c + r[k], v2 = c + 2*r[k];
-    const a = v > H ? 0 : (v >= L ? tb.pIn[v - L] : (nti < 0 ? 0 : V2[ldpIdx(nti, L - v)] * LDP_INV));
-    const b = v2 >= L ? (v2 >= H ? 1 : tb.pCrit[v2 - L]) : (nti < 0 ? 0 : V2[ldpIdx(nti, L - v2)] * LDP_INV);
+    const a = v > H ? 0 : (v >= L ? tb.pIn[v - L] : (nti < 0 ? 0 : V2[nti * stride + L - v] * LDP_INV));
+    const b = v2 >= L ? (v2 >= H ? 1 : tb.pCrit[v2 - L]) : (nti < 0 ? 0 : V2[nti * stride + L - v2] * LDP_INV);
     s += (1 - cr) * a + cr * b;
   }
   return s / r.length;
 }
 function ldpEnsure(tb, F){
   while(tb.V.length <= F){
-    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * (LDP_GMAX + 1));
+    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * (tb.gapMax + 1));
     tb.V.push(arr); tb.bytes += arr.byteLength;   // 消費は1以上なので、同じ集中力の値は参照しない
-    for(let ti = 0; ti < LDP_NT; ti++) for(let g = 1; g <= LDP_GMAX; g++){
+    for(let ti = 0; ti < LDP_NT; ti++) for(let g = 1; g <= tb.gapMax; g++){
       let best = 0;
       for(const act of tb.acts){ const q = ldpQ(tb, act, ti, g, Fc); if(q > best) best = q; }
-      arr[ldpIdx(ti, g)] = Math.round(best * LDP_SCALE);
+      arr[ti * (tb.gapMax + 1) + g] = Math.round(best * LDP_SCALE);
     }
   }
 }
@@ -1158,7 +1188,6 @@ function ldpEnsureM(tb, F){
     const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * tb.S);
     tb.V.push(arr); tb.bytes += arr.byteLength;
     for(let ti = 0; ti < LDP_NT; ti++) for(let p = 1; p < tb.S; p++){
-      if(p <= tb.GM && p > tb.L) continue;          // 値が負になる位置は起きない
       let best = 0;
       for(const act of (p > tb.GM ? ops : tb.acts)){ const q = ldpQM(tb, act, ti, p, Fc, smOf); if(q > best) best = q; }
       arr[ti * tb.S + p] = Math.round(best * LDP_SCALE);
@@ -1226,7 +1255,12 @@ function ldpPick(mix, ti, p, F, cfg, mod, mkMix){
   const qOf = (mx, x) => {
     if(!mod) return ldpQNoUndo(mx, x, ti, p, F, cfg);
     let q = 0;
-    for(const e of mx){ const v = ldpQM(e.tb, e.tb.acts[x], ti, p, F); if(v < 0) return -1; q += e.w * v; }
+    for(const {tb,w} of mx){
+      const pos = p > LDP_GM_M ? tb.GM + p - LDP_GM_M : p;
+      const v = ldpQM(tb, tb.acts[x], ti, pos, F);
+      if(v < 0) return -1;
+      q += w * v;
+    }
     return q;
   };
   const q0 = new Array(n).fill(-1);
@@ -1263,7 +1297,8 @@ function lastMassMove(ms, f, t, P, cfg){
   let i, p;
   if(open.length === 1 && !over.length){
     i = open[0]; p = ms[i].zoneLow - ms[i].current;
-    if(p < 1 || p > LDP_GMAX) return null;
+    const far = !mod && !IN_ROLLOUT && P.allocateEnd > 0 && SUCCESS_THRESHOLD === 0;
+    if(p < 1 || p > (far ? LDP_FAR_GMAX : LDP_GMAX)) return null;
   } else if(mod && !open.length && over.length === 1){
     i = over[0]; const o = ms[i].current - ms[i].zoneHigh;
     if(o > LDP_OM) return null;
@@ -1287,7 +1322,7 @@ function lastMassMove(ms, f, t, P, cfg){
     for(const k of ks){
       const a = Math.min(th - k, MAX_ERR) - d;
       if(a < 0) continue;
-      const tb = ldpTable(m.zoneLow, m.zoneHigh, a, cfg);
+      const tb = ldpTable(m.zoneLow, m.zoneHigh, a, cfg, !mod && p > LDP_GMAX ? LDP_FAR_GMAX : LDP_GMAX);
       if(mod) ldpEnsureM(tb, F); else ldpEnsure(tb, F);
       mx.push({ w: roll ? 1 : dist[k], tb }); used.push(tb);
     }
@@ -1395,7 +1430,10 @@ function endRedo(ms, f, t, P, cfg, postOf){
           const vn = cur + x;
           let qn;
           if(vn <= H) qn = Dx(th - errAt(vn, u));
-          else { qn = 0; for(const e of mix) qn += e.w * ldpAfterM(e.tb, e.tb.V[F2], nti, md, vn); }
+          else {
+            qn = 0;
+            for(const {tb,w} of mix) qn += w * ldpAfterM(tb, tb.V[F2], nti, md, vn + tb.L - L);
+          }
           s += cr * qc + (1 - cr) * qn;
         }
         q += w * s / r.length;
@@ -1614,10 +1652,10 @@ function trapMove(ms, f, t, P, cfg){
     const near = idx[a - plan.gmin[0] >= b - plan.gmin[1] ? 1 : 0];
     const msk = ms.map(m => ({ current: m.current, zoneLow: m.zoneLow, zoneHigh: m.zoneHigh }));
     msk[near].current = msk[near].zoneLow;
-    const sR = RANK, sC = LDP2_CAND;
+    const sR = RANK, sC = TACTIC_CANDS;
     RANK = null;
     let mv;
-    try{ mv = stratB(msk, f, t, Object.assign({}, P, { trap: 0 }), cfg); } finally { RANK = sR; LDP2_CAND = sC; }
+    try{ mv = stratB(msk, f, t, Object.assign({}, P, { trap: 0 }), cfg); } finally { RANK = sR; TACTIC_CANDS = sC; }
     if(!mv) return null;
     const tg = (mv.tg || []).filter(i => i !== near);
     if(mv.sk.key && !tg.length) return null;
@@ -1770,6 +1808,15 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //   turn : 特殊温度(会心+400% / 消費半減)に乗る手を優先する度合い
 //   litReady : 点灯の抽選(200の倍数)に、点灯したら仕上げられる位置で臨む度合い(威力会心率上昇のみ)
 //   lastDP / lastDProll : 残り1マスを総当たりの最善で仕上げる / 先読みの中の打ち手でも使う(1で使う。全商材・手動設定の既定)
+//   pairFinish : 戻り以外で、残り2マスから最後の1マスへつなぐ手を比較する(既定 1)。
+//   jointFinish : 残った2マスに許容誤差と集中力を配る見込みも比較する(戻り以外・許容誤差ありで既定 1)。
+//   jointModori : 戻りで、直後に戻りが起きない手同士を戻り用の表で比較する(既定 1)。
+//   allocateEnd : 2マスの集中力配分を計算し、最後の1マスの表も残り360まで使う(商材別。ITEM_PARAM_ADD の影星の短刀の上)。
+//   groupBudget : 序中盤にまとめ打ちできるマスを残し、寄せに使う集中力を抑える(商材別。ITEM_PARAM_ADD の蛮災の鎌の上)。
+//   (2026-12-04、V5.40。先読み無し・乱数テープ・同じ局どうし。全179商材の確かめ: pairFinish 種18001・各500局 55.27% → 55.53%
+//    (386対621、z=7.41)/ jointFinish 種13201・各500局 55.92% → 57.63%(2971対4499、z=17.68)/ jointModori 種13701・各500局
+//    56.81% → 57.12%(775対1048、z=6.39。戻りの39商材だけが変わる)。5つ全部を入れた版と V5.33 の版を種30001・各1000局で比べて
+//    55.0% → 57.3%(8328対12365、z=28.06)、z ≤ −2 の商材は無し。先読みの中の打ち手(IN_ROLLOUT)と必殺の間は、どれも使わない)
 //   ldpF / ldpFR : その計算で見る集中力の上限(既定 120 / 先読みの中 80)
 //   er   : 戻りの地金で、全マスがゾーンに入った後もやり直しの見込みを計算する(endRedo。1で使う。全商材・手動設定の既定。
 //          戻り以外の地金では何もしない)
@@ -1786,7 +1833,8 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, er:1, hsSetup:1, trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, er:1, hsSetup:1,
+                 trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
 
@@ -2498,9 +2546,377 @@ function boostOpMove(mv, ms, f, t, P, cfg){
 }
 function stratB(ms,f,t,P,cfg){
   const mv = stratB0(ms,f,t,P,cfg);
+  // 既存の2マス総当たりは、候補を作る時だけ評価を続ける。新しい手は貪欲で返す手と比べる。
+  const reference = RANK && TACTIC_CANDS.length ? TACTIC_CANDS[0] : mv;
+  if(P.groupBudget > 0 && !IN_ROLLOUT && !HS){
+    const group = groupBudgetMove(ms, f, t, cfg, mv);
+    if(group){
+      if(RANK) TACTIC_CANDS.unshift({...group,tactical:true});
+      else return group;
+    }
+  }
+  if(P.allocateEnd > 0 && !IN_ROLLOUT && !HS && SUCCESS_THRESHOLD === 0 &&
+      (cfg.trait === 'tataki' || cfg.trait === 'shuchu')){
+    const finish = allocatedFinish(ms, f, t, cfg, reference);
+    if(finish){
+      if(RANK) TACTIC_CANDS.unshift({...finish,tactical:true});
+      else return finish;
+    }
+  }
+  const pair = cfg.trait === 'modori' ? P.jointModori > 0 :
+    P.pairFinish > 0 || (P.jointFinish > 0 && SUCCESS_THRESHOLD > 0);
+  if(pair && !IN_ROLLOUT && !HS){
+    const joint = cfg.trait === 'modori' || (P.jointFinish > 0 && SUCCESS_THRESHOLD > 0);
+    const finish = pairFinishMove(ms, f, t, P, cfg, joint ? reference : mv);
+    if(finish){
+      // 先読みの候補を集めている時は、貪欲の手を置き換えず候補に足す。
+      if(RANK){
+        if(joint) TACTIC_CANDS.unshift({...finish,tactical:true});
+        else TACTIC_CANDS.push(finish);
+      }
+      else return finish;
+    }
+  }
   if(P.bop > 0 && !RANK){ const b = boostOpMove(mv, ms, f, t, P, cfg); if(b) return b; }
   return mv;
 }
+
+// 遠いマスを詰める費用を、同時に打てる形ごとに見積もる。
+// 残り距離を薄い層に分け、その層で残っているマスを技の形で覆う最小費用を足す。
+let GROUP_BUDGET_PLAN = null;
+function groupBudgetPlan(ms, cfg){
+  const board = ms.map(m => +(m.zoneHigh > 0)).join('');
+  const key = [board, cfg.level, (PARAMS.ban || []).join('+')].join('|');
+  if(GROUP_BUDGET_PLAN?.key === key) return GROUP_BUDGET_PLAN;
+  const masks = new Map(), hits = [], ops = [];
+  for(const sk of SKILLS){
+    if(lvOf(sk) > cfg.level || sk.random) continue;
+    if(!sk.key){ ops.push({sk,tg:[]}); continue; }
+    if(sk.crit) continue;
+    const r = getRollCandidates(sk, 1500, 'modori', false);
+    const price = (sk.cost - sk.tempDelta / 30) / r[Math.floor(r.length / 2)];
+    for(const tg of enumerateTargetSets(sk)){
+      if(tg.some(i => !(ms[i]?.zoneHigh > 0))) continue;
+      const mask = tg.reduce((m,i) => m | (1 << i), 0);
+      if(mask === 0) continue;
+      masks.set(mask, Math.min(masks.get(mask) ?? Infinity, price));
+      hits.push({sk,tg});
+    }
+  }
+  const cover = new Float64Array(1 << ms.length).fill(Infinity);
+  cover[0] = 0;
+  for(let m = 1; m < cover.length; m++){
+    const bit = m & -m;
+    for(const [shape, price] of masks){
+      if((shape & bit) && (shape & m) === shape) cover[m] = Math.min(cover[m], price + cover[m ^ shape]);
+    }
+  }
+  return (GROUP_BUDGET_PLAN = {key, cover, hits, ops});
+}
+
+function groupBudgetMove(ms, f, t, cfg, current){
+  if(!current || current.sk.random || cfg.trait === 'kaishin' || ms.length > 8 || t < 300 || t > LDP_TMAX) return null;
+  if(ms.some(m => m.current > m.zoneHigh)) return null;
+  const gaps = ms.map(m => Math.max(0,m.zoneLow - m.current));
+  if(gaps.filter(g => g > 45).length < 4 || Math.max(...gaps) < 96) return null;
+  const {cover,hits,ops} = groupBudgetPlan(ms, cfg);
+  const work = state => {
+    const depth = state.map((g,i) => ({g:g-32,i})).filter(x => x.g > 0).sort((a,b) => a.g - b.g);
+    let mask = depth.reduce((m,x) => m | (1 << x.i), 0), last = 0, total = 0;
+    for(const {g,i} of depth){
+      if(g > last) total += (g-last) * cover[mask];
+      mask ^= 1 << i;
+      last = g;
+    }
+    return total;
+  };
+  const start = work(gaps);
+  if(!Number.isFinite(start) || f - start > gaps.filter(g=>g>0).length * 20) return null;
+  const project = (mv, state, temp, focus, bill) => {
+    const {sk,tg} = mv, nt = temp + sk.tempDelta, c = actualCostOf(sk,temp,cfg.trait);
+    if(nt < 50 || nt > LDP_TMAX || c > focus) return null;
+    const next = state.slice();
+    if(sk.key){
+      const rolls = getRollCandidates(sk,temp,cfg.trait,false);
+      const cr = computeCritRate(sk,cfg.level,cfg.hammerId,cfg.star,cfg.trait,temp,false);
+      for(const i of tg){
+        if(next[i] <= rolls[rolls.length-1] + 16) return null;
+        const r = rolls[Math.floor(rolls.length/2)];
+        next[i] -= Math.min(next[i] - 1, Math.round(r * (1+cr)));
+      }
+    }
+    if(cfg.trait === 'modori' && nt % 200 === 0){
+      const board = ms.map((m,i) => ({...m,current: state[i] > 0 ? m.zoneLow - next[i] : m.current}));
+      const i = modoriTarget(board);
+      if(i !== null){
+        const r = modoriRange(), amount = Math.round((r.min + r.max) / 2);
+        next[i] += Math.min(board[i].current, amount);
+      }
+    }
+    const left = work(next);
+    return {sk,tg,c,nt,overP:0,next,left, gain:bill-left-c+(nt-temp)/30};
+  };
+  const original = project(current,gaps,t,f,start);
+  if(!original) return null;
+  const first = hits.map(mv => project(mv,gaps,t,f,start)).filter(Boolean).sort((a,b) => b.gain-a.gain).slice(0,3);
+  for(const op of ops){
+    if(undoesPrev(op.sk,cfg)) continue;
+    const x = project(op,gaps,t,f,start);
+    if(x) first.push(x);
+  }
+  const score = head => {
+    let best = 0;
+    for(const mv of hits){
+      const next = project(mv,head.next,head.nt,f-head.c,head.left);
+      if(next && next.gain > best) best = next.gain;
+    }
+    return head.gain + best;
+  };
+  let best = null;
+  const saved = simFirstMove;
+  simFirstMove = false;
+  try{
+    let top = score(original) + 1.5;
+    for(const mv of first){
+      const value = score(mv);
+      if(value > top){ top = value; best = mv; }
+    }
+  }finally{ simFirstMove = saved; }
+  return best ? {sk:best.sk,tg:best.tg,c:best.c,nt:best.nt,overP:0} : null;
+}
+
+// 2マスを誤差0にする確率を、次の一打の結果と残り集中力の配分から近似する。
+// 両方残る場合は同じ温度から独立に打つ近似。片方が決まれば、もう片方に全集中力を使える。
+function allocatedFinish(ms, f, t, cfg, current){
+  if(isStartState() || t < 50 || t > LDP_TMAX || t % 50 || f > 160) return null;
+  const ix = [], gaps = [];
+  for(let i = 0; i < ms.length; i++){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    if(m.zoneHigh <= 0) continue;
+    if(gap <= 0 || gap > LDP_FAR_GMAX) return null;
+    ix.push(i); gaps.push(gap);
+  }
+  if(ix.length !== 2) return null;
+  const gapMax = Math.max(...gaps) > LDP_GMAX ? LDP_FAR_GMAX : LDP_GMAX;
+  const table = ix.map(i => ldpTable(ms[i].zoneLow, ms[i].zoneHigh, 0, cfg, gapMax));
+  const stride = gapMax + 1;
+  const distribution = (n, mv) => {
+    const gap = gaps[n], i = ix[n], tb = table[n];
+    if(!mv.tg.includes(i)) return { exact: 0, pending: [[gap,1]] };
+    const rolls = rollsForMass(mv.sk, t, cfg.trait, i);
+    const cr = critForMass(mv.sk, cfg, t, i);
+    const pending = new Map();
+    let exact = 0;
+    for(const roll of rolls){
+      const g = gap - roll, gc = gap - 2 * roll;
+      if(g > 0) pending.set(g, (pending.get(g) || 0) + (1 - cr) / rolls.length);
+      else if(-g < tb.w) exact += (1 - cr) * tb.pIn[-g] / rolls.length;
+      if(gc > 0) pending.set(gc, (pending.get(gc) || 0) + cr / rolls.length);
+      else exact += cr * (-gc >= tb.w ? 1 : tb.pCrit[-gc]) / rolls.length;
+    }
+    return { exact, pending: [...pending] };
+  };
+  const score = mv => {
+    if(!mv || mv.sk.random || mv.c > f || mv.nt > LDP_TMAX || undoesPrev(mv.sk, cfg)) return -1;
+    const a = distribution(0, mv), b = distribution(1, mv);
+    const total = f - mv.c, finish = a.exact * b.exact;
+    if(mv.nt < 50 || total <= 0) return finish;
+    const base = (mv.nt / 50 - 1) * stride;
+    const value = (n, dist, focus) => {
+      const row = table[n].V[focus];
+      let q = 0;
+      for(const [gap, p] of dist.pending) q += p * row[base + gap];
+      return q * LDP_INV;
+    };
+    let split = 0;
+    if(a.pending.length && b.pending.length){
+      for(let left = 5; left <= total - 5; left += 4){
+        split = Math.max(split, value(0, a, left) * value(1, b, total - left));
+      }
+      // 刻みの端にある配分も比較する。
+      if(total >= 10) split = Math.max(split, value(0, a, total - 5) * value(1, b, 5));
+    }
+    return finish + a.exact * value(1, b, total) + b.exact * value(0, a, total) + split;
+  };
+  for(const tb of table) ldpEnsure(tb, f);
+  let best = null, top = Math.max(0, score(current)) + 0.005;
+  for(const sk of SKILLS){
+    if(sk.random || lvOf(sk) > cfg.level) continue;
+    const c = actualCostOf(sk, t, cfg.trait);
+    if(c > f || undoesPrev(sk, cfg)) continue;
+    const nt = Math.max(0, t + sk.tempDelta);
+    for(const tg of enumerateTargetSets(sk)){
+      if(tg.some(i => !ix.includes(i))) continue;
+      const mv = { sk, tg, c, nt, overP: 0 };
+      const q = score(mv);
+      if(q > top){ best = mv; top = q; }
+    }
+  }
+  ldpTrim([]);
+  if(best && best.sk.key){
+    for(const i of best.tg){
+      const m = ms[i], rolls = rollsForMass(best.sk, t, cfg.trait, i);
+      best.overP = Math.max(best.overP, rolls.filter(r => m.current + r > m.zoneHigh).length / rolls.length);
+    }
+  }
+  return best;
+}
+
+// 残り2マスのうち必ず1マス以上が入る手を比べる。打ったマスの誤差分布と、
+// 残り1マスの総当たりを、消費後の集中力と温度でつなぐ。
+// jointFinish では、2マスとも残る結果にも集中力を配分して評価する。
+function pairFinishMove(ms, f, t, P, cfg, current){
+  if(!P.lastDP || isStartState() || t < 50 || t > LDP_TMAX || t % 50 !== 0) return null;
+  const mod = cfg.trait === 'modori';
+  const joint = mod ? P.jointModori > 0 : P.jointFinish > 0 && SUCCESS_THRESHOLD > 0;
+  const open = [];
+  for(let i = 0; i < ms.length; i++){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    if(m.current > m.zoneHigh || gap > (joint ? 80 : 50)) return null;
+    if(gap > 0) open.push(i);
+  }
+  if(open.length !== 2) return null;
+  const [i, j] = open, th = SUCCESS_THRESHOLD;
+  const dist = finishedErrDist(ms, i, th, j);
+  const budget = [];
+  let acc = 0;
+  for(let k = 0; k <= th; k++){ acc += dist[k] || 0; budget.push(acc); }
+  if(acc <= 1e-6) return null;
+
+  // 同じマス・技の結果や、その後の誤差分布は候補間で共有する。この局面の評価中だけ保持する。
+  const hitCache = joint ? new Map() : null, tableCache = joint ? new Map() : null;
+  const finishCache = joint ? new Map() : null;
+  const ensure = mod ? ldpEnsureM : ldpEnsure;
+  let usedTable = false;
+  const getTable = (m, e, F) => {
+    let tb;
+    if(tableCache){
+      let list = tableCache.get(m);
+      if(!list){ list = []; tableCache.set(m,list); }
+      tb = list[e] || (list[e] = ldpTable(m.zoneLow,m.zoneHigh,e,cfg));
+    }else{
+      tb = ldpTable(m.zoneLow,m.zoneHigh,e,cfg);
+    }
+    ensure(tb,F);
+    usedTable = true;
+    return tb;
+  };
+  const score = mv => {
+    if((!mv.sk.key && (!joint || undoesPrev(mv.sk,cfg))) || mv.sk.random || mv.nt < 50 || mv.nt > LDP_TMAX) return -1;
+    // 次の温度で戻る手は、2マスの結果から戻り先が決まるのでこの近似の対象外。
+    if(mod && mv.nt % 200 === 0) return -1;
+    const describe = k => {
+      const m = ms[k];
+      const r = mv.tg.includes(k) ? rollsForMass(mv.sk, t, cfg.trait, k) : null;
+      return { k, m, r, gap: m.zoneLow - m.current, cr: r ? critForMass(mv.sk, cfg, t, k) : 0 };
+    };
+    const a = describe(i), b = describe(j);
+    const closes = x => x.r && x.r[0] >= x.gap;
+    if(!joint && !closes(a) && !closes(b)) return -1;
+    const error = x => {
+      const { m, r, k, cr } = x;
+      const key = hitCache && (k + '|' + (r ? mv.sk.id : ''));
+      if(hitCache?.has(key)) return hitCache.get(key);
+      const post = redoPost(k, m), width = m.zoneHigh - m.zoneLow + 1;
+      const done = new Array(MAX_ERR + 1).fill(0), pending = new Map();
+      const dist = { done, pending };
+      if(hitCache) hitCache.set(key,dist);
+      if(!r){ pending.set(x.gap, 1); return dist; }
+      for(let u = 0; u < width; u++){
+        const ideal = m.zoneLow + u;
+        const w = (post ? post[u] : 1 / width) / r.length;
+        if(w <= 0) continue;
+        for(const roll of r){
+          const land = m.current + roll, crit = Math.min(m.current + 2 * roll, ideal);
+          if(land >= m.zoneLow && land <= m.zoneHigh) done[massError(land, ideal, m.zoneLow, m.zoneHigh)] += w * (1 - cr);
+          if(land < m.zoneLow){
+            const gap = m.zoneLow - land;
+            pending.set(gap, (pending.get(gap) || 0) + w * (1 - cr));
+          }
+          if(crit >= m.zoneLow) done[ideal - crit] += w * cr;
+          else {
+            const gap = m.zoneLow - crit;
+            pending.set(gap, (pending.get(gap) || 0) + w * cr);
+          }
+        }
+      }
+      return dist;
+    };
+    const da = error(a), db = error(b);
+    let q = 0;
+    for(let x = 0; x <= MAX_ERR && x <= th; x++){
+      for(let y = 0; y <= MAX_ERR && x + y <= th; y++) q += da.done[x] * db.done[y] * budget[th - x - y];
+    }
+    const F = Math.min(f - mv.c, P.ldpF || 120), ti = mv.nt / 50 - 1;
+    const at = (tb, focus, gap) => tb.V[focus][mod ? ti * tb.S + gap : ldpIdx(ti,gap)];
+    const remaining = (m, pending, done) => {
+      if(!pending.size || F <= 0) return 0;
+      const weights = new Array(MAX_ERR + 1).fill(0);
+      for(let x = 0; x <= MAX_ERR; x++){
+        for(let y = 0; y + x <= th; y++) weights[Math.min(th - x - y, MAX_ERR)] += done[x] * (dist[y] || 0);
+      }
+      let value = 0;
+      for(let e = 0; e <= MAX_ERR; e++){
+        if(weights[e] <= 1e-6) continue;
+        const tb = getTable(m,e,F);
+        // 誤差の許容値ごとの最善値を混ぜる。同じ手で全許容値を最適化できるとは限らないので近似。
+        for(const [gap, p] of pending) value += weights[e] * p * at(tb,F,gap) * LDP_INV;
+      }
+      return value;
+    };
+    q = q + remaining(a.m, da.pending, db.done) + remaining(b.m, db.pending, da.done);
+    if(!joint || !da.pending.size || !db.pending.size || F < 6) return q;
+    // 両方が未到達なら集中力を分ける。誤差の上限別の表から誤差分布を作り、
+    // 仕上がり済みの誤差と合わせて許容値に収まる確率を比較する。
+    let errMax = Math.min(th, MAX_ERR);
+    while(errMax > 0 && budget[th-errMax] === 0) errMax--;
+    const tables = [a.m,b.m].map(m => {
+      const list = [];
+      for(let e = 0; e <= errMax; e++) list.push(getTable(m,e,F));
+      return list;
+    });
+    const finishDist = (tb, pending, focus) => {
+      let temps = finishCache.get(pending);
+      if(!temps){ temps = []; finishCache.set(pending,temps); }
+      const row = temps[ti] || (temps[ti] = []);
+      if(row[focus]) return row[focus];
+      const out = [];
+      let prev = 0;
+      for(const e of tb){
+        let sum = 0;
+        for(const [g,p] of pending) sum += p * at(e,focus,g) * LDP_INV;
+        const cdf = Math.max(prev,sum);
+        out.push(cdf-prev);
+        prev = cdf;
+      }
+      return (row[focus] = out);
+    };
+    let both = 0;
+    for(let left = 3; left <= F - 3; left += 4){
+      const ea = finishDist(tables[0], da.pending, left);
+      const eb = finishDist(tables[1], db.pending, F-left);
+      let v = 0;
+      for(let x = 0; x <= errMax; x++){
+        for(let y = 0; y <= errMax && x+y <= th; y++) v += ea[x]*eb[y]*budget[th-x-y];
+      }
+      both = Math.max(both,v);
+    }
+    return q + both;
+  };
+  const old = current ? score(current) : -1;
+  if(mod && old < 0) return null;
+  // 元の手で2マス残る場合はこの評価の範囲外。ほぼ仕上がる手だけを拾う。
+  let best = null, top = old < 0 ? 0.95 : old + (joint ? 0.018 : 0.01);
+  for(const mv of moves(ms, f, t, cfg)){
+    if((!joint && !mv.sk.key) || mv.sk.random || mv.overP > 0) continue;
+    if(current && mv.sk === current.sk && mv.tg.join() === current.tg.join()) continue;
+    const q = score(mv);
+    if(q > top){ top = q; best = mv; }
+  }
+  if(usedTable) ldpTrim([]);
+  return best;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -2523,7 +2939,7 @@ function stratB0(ms,f,t,P,cfg){
     const m2 = twoMassMove(ms, f, t, P, cfg);
     // 先読みの候補を作っている間(RANK)は決め打ちせず、候補に足すだけにする(選ぶのは先読み)。
     // もう1マスに残す集中力は目安なので、先読みの判断より悪い局面もありうるため
-    if(m2){ if(RANK) LDP2_CAND = m2; else return m2; }
+    if(m2){ if(RANK) TACTIC_CANDS.push(m2); else return m2; }
   }
   // ---- 戻りで超過を取り戻す(全マスがゾーンに届いた後) ----
   if(cfg.trait === 'modori' && ms.every(m => m.current >= m.zoneLow) && ms.some(m => m.current > m.zoneHigh))
@@ -3210,9 +3626,9 @@ function mcMore(pool, sd, sd2, S){
 }
 const MC_CHUNK = 32;                 // この件数ごとに描画へ譲る
 let RANK = null;
-let LDP2_CAND = null;                 // 候補を作っている間に見つかった、2マス残りの総当たりの手
+let TACTIC_CANDS = null;                // 評価順位とは別に先読みに加える候補
 function rankedMoves(ms, f, t, P, cfg, K){
-  RANK = []; LDP2_CAND = null;
+  RANK = []; TACTIC_CANDS = [];
   const ret = stratB(ms, f, t, P, cfg);
   let r = RANK; RANK = null;
   // 貪欲エンジンは2マス同時本会心などの優先処理で、評価ループに入る前に手を返すことがある。
@@ -3247,11 +3663,12 @@ function rankedMoves(ms, f, t, P, cfg, K){
       seen.add(k); out.extra.push(e.x);
     }
   }
-  if(LDP2_CAND){
-    const k = LDP2_CAND.sk.id+'|'+(LDP2_CAND.tg||[]).join(',');
-    if(!seen.has(k)) out.extra.push(LDP2_CAND);
-    LDP2_CAND = null;
+  for(const mv of TACTIC_CANDS){
+    if(mv.tactical) out.tactical = true;
+    const k = mv.sk.id+'|'+(mv.tg||[]).join(',');
+    if(!seen.has(k)){ seen.add(k); out.extra.push(mv); }
   }
+  TACTIC_CANDS = null;
   return out;
 }
 let MC_RNG = Math.random;
@@ -3364,7 +3781,8 @@ function mcPrepare(ms, f, t, P, cfg){
   const pool = rankedMoves(ms, f, t, P, cfg, mc.K);
   const extra = pool.extra || [];
   // 評価関数が過小評価した点灯マスの手があるなら、貪欲が独走していても先読みで比べる
-  if(!extra.length){
+  // 追加評価で提案した手が通常の上位候補に入っている時も、評価点差だけで打ち切らない。
+  if(!extra.length && !pool.tactical){
     if(pool.length <= 1 && mc.early){
       // 貪欲が評価の前に手を決めた局面(狙い打ちの優先・会心ターンの計画など)でも先読みで比べる。
       // 決めた手を基準(先頭)に置き、ほかの候補は決め打ちの処理を止めた評価の順位で並べる。
@@ -3383,6 +3801,7 @@ function mcPrepare(ms, f, t, P, cfg){
     if(mc.gate > 0 && s0 - s1 > mc.gate * Math.max(1, Math.abs(s0))) return { move: pool[0] };
   }
   if(!pool.length) return { move: extra[0] || stratB(ms, f, t, P, cfg) };
+  if(pool.length === 1 && !extra.length) return { move: pool[0] };
   for(const x of extra) pool.push(x);
   return { pool, seedBase: stateSeed(ms, f, t) };
 }
