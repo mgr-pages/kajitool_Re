@@ -1,0 +1,195 @@
+// 初めての人・打っている途中の人・前の版から来た人の流れを、ブラウザで通して確かめる(鍛冶と裁縫の両方)。
+// 画面の決まり(docs/画面の決まり.md)の「流れ」を、変更のたびに機械で確かめるための試験。
+//   使い方: npx http-server -p 8123 -c-1 -s . を別に動かしてから  node tools/first-run.js [URL の頭]
+//   (Playwright が要る。この入れ物では NODE_PATH=$(npm root -g) を付ける)
+// 確かめること(どれか1つでも違えば止まる。ブラウザの確かめ・警告の画面が1度でも出たら止まる):
+//   ・品を選ぶまで盤が無い(選ぶ画面が開いている・欄は押せない見た目・最初から は押せない)
+//   ・品を選ぶと、初めての職人なら「レベルと道具」の画面。3つそろうまで主ボタンは押せない。閉じたら何も変わらない
+//   ・選び終えると盤が出て、2回目からは出ない。別の職人の品を初めて選ぶとレベルだけ空で出る(鍛冶)
+//   ・記録が始まる前の 最初から・切り替え は取り消しで戻る。記録が始まった後は結果を選ぶ(取り消しは出ない)
+//   ・仕上げた(鍛冶): 全マス到達で主ボタンが「仕上げた」。結果の選択に「途中でやめた」は無い
+//   ・前の版の保存: 初回の画面を出さずに盤を戻す。レベルは保存していた品の職人だけに入る。廃止した品は手動設定で開く
+//   ・トップページに「打ちかけ: 品名」「縫いかけ: 品名」
+'use strict';
+const { chromium } = require('playwright');
+const BASE = process.argv[2] || 'http://localhost:8123/';
+
+let fails = 0;
+function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!cond) fails++; }
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route(/script\.google\.com/, r => r.abort());          // 記録は送らない
+  const p = await ctx.newPage();
+  p.on('dialog', d => { ok(false, 'ブラウザの確かめ・警告の画面が出た: ' + d.message()); d.dismiss(); });
+  p.on('pageerror', e => ok(false, '画面のエラー: ' + e.message));
+  const go = async (path, store) => {
+    await p.goto(BASE + 'index.html');
+    await p.evaluate(s => { localStorage.clear(); for(const k in s || {}) localStorage.setItem(k, JSON.stringify(s[k])); }, store);
+    await p.goto(BASE + path);
+    await p.waitForTimeout(300);
+  };
+  const shown = sel => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.classList.contains('show'); }, sel);
+  const txt = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.trim() : null; }, sel);
+  const has = (sel, cls) => p.evaluate(([s, c]) => { const e = document.querySelector(s); return !!e && e.classList.contains(c); }, [sel, cls]);
+  const dis = sel => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.disabled; }, sel);
+  const vis = sel => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; }, sel);
+  const gear = async (lv, tool, star) => {
+    await p.fill('#gearLv', String(lv));
+    await p.click(`#gearTool .cand[data-tool="${tool}"]`);
+    await p.click(`#gearStar .cand[data-star="${star}"]`);
+  };
+  const pickKaji = async key => {
+    if(!(await shown('#pickModal'))) await p.click('#s-preset');
+    const name = await p.evaluate(k => PRESETS[k].name, key);
+    await p.fill('#pkSearch', name);
+    await p.click(`.pk-item[data-key="${key}"]`);
+    await p.waitForTimeout(150);
+  };
+
+  /* ===== 鍛冶: 初めての人 ===== */
+  console.log('鍛冶: 初めての人');
+  await go('kaji.html');
+  const K = await p.evaluate(() => ({
+    w: PRESET_ORDER.find(k => PRESETS[k].job === '武器' && PRESETS[k].trait === 'shuchu'),
+    a: PRESET_ORDER.find(k => PRESETS[k].job === '防具'),
+    t: PRESET_ORDER.find(k => PRESETS[k].job === '道具'),
+    cap70: FOCUS_CAP[70] }));
+  ok(await shown('#pickModal'), '品を選ぶ画面が開いている');
+  ok((await txt('#calcBtn')) === '商材を選ぶ', '主ボタンは「商材を選ぶ」');
+  ok(await has('#st-temp', 'off') && await has('#st-focus', 'off'), '温度・集中力の欄は押せない見た目');
+  ok(await dis('#resetBtn'), '最初から は押せない');
+  ok(!(await vis('#skAcc')), '技一覧は出ない');
+  ok((await p.evaluate(() => document.querySelectorAll('#board .cell').length)) === 0, '盤は無い');
+  await pickKaji(K.w);
+  ok(await shown('#gearModal'), '品を選ぶと「レベルとハンマー」の画面');
+  ok((await txt('#gearLvH')) === '武器鍛冶のレベル', 'レベルの欄は「武器鍛冶のレベル」');
+  ok((await txt('#gearStarH')) === 'ハンマーの★', '★の欄は「ハンマーの★」(何の★かを書く)');
+  ok(await dis('#gearOk'), '何も選ばないうちは「始める」を押せない');
+  await p.click('#gearModal .pad-close');
+  ok(!(await shown('#gearModal')) && (await p.evaluate(() => G.preset)) === null, '閉じたら品は選ばれない');
+  await pickKaji(K.w);
+  await p.fill('#gearLv', '70');
+  await p.click('#gearTool .cand[data-tool="miracle"]');
+  ok(await dis('#gearOk'), '★を選ぶまで「始める」を押せない');
+  await p.click('#gearStar .cand[data-star="2"]');
+  ok(!(await dis('#gearOk')), '3つそろうと「始める」を押せる');
+  ok((await txt('#gearOk')) === '始める', '主ボタンは「始める」');
+  await p.click('#gearOk');
+  await p.waitForTimeout(200);
+  ok((await p.evaluate(() => document.querySelectorAll('#board .cell').length)) >= 1, '盤が出る');
+  ok((await txt('#v-gear')).startsWith('奇跡のハンマー★2 / 武器鍛冶Lv70'), '設定の見出しは「奇跡のハンマー★2 / 武器鍛冶Lv70」');
+  ok(Number(await txt('#v-focus')) === K.cap70 + 50, '集中力は Lv70 の上限 + 奇跡のハンマー');
+  ok(await dis('#resetBtn'), '始めたばかりは 最初から を押せない');
+  await p.reload(); await p.waitForTimeout(300);
+  ok(!(await shown('#gearModal')) && !(await shown('#pickModal')), '開き直すと、初回の画面も選ぶ画面も出ない');
+  ok((await p.evaluate(() => G.preset)) === K.w, '品が戻る');
+
+  console.log('鍛冶: 取り消し・記録・仕上げた');
+  // 値を手で入れる(記録の前) → 最初から → 取り消しで戻る
+  await p.click('#board .cell >> nth=0');
+  await p.waitForTimeout(100);
+  ok(await dis('#padOk'), '数字を入れるまで「決定」を押せない');
+  await p.click('#padKeys button:has-text("5")');
+  await p.click('#padOk');
+  ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 5, '値が入る');
+  ok(!(await dis('#resetBtn')), '値を入れると 最初から を押せる');
+  await p.click('#resetBtn'); await p.waitForTimeout(100);
+  ok(!(await shown('#outcomeModal')), '記録の前は結果を聞かない');
+  ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 0, '最初から で盤が戻る');
+  ok(await vis('#undoBtn'), '「取り消す」が出る');
+  await p.click('#undoBtn'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 5, '取り消すと入れた値に戻る');
+  // 別の職人の品を初めて選ぶ: レベルだけ空、ハンマーは選んである
+  await pickKaji(K.a);
+  ok(await shown('#gearModal'), '防具の品を初めて選ぶと「レベルとハンマー」の画面');
+  ok((await txt('#gearLvH')) === '防具鍛冶のレベル', 'レベルの欄は「防具鍛冶のレベル」');
+  ok((await p.inputValue('#gearLv')) === '', 'レベルは空');
+  ok(await has('#gearTool .cand[data-tool="miracle"]', 'cur') && await has('#gearStar .cand[data-star="2"]', 'cur'), 'ハンマーと★は選んである');
+  await p.fill('#gearLv', '60'); await p.click('#gearOk'); await p.waitForTimeout(150);
+  ok((await p.evaluate(() => G.preset)) === K.a && (await p.evaluate(() => G.level)) === 60, '防具の品を Lv60 で始める');
+  ok(await vis('#undoBtn'), '切り替えた後も「取り消す」が出る');
+  await p.click('#undoBtn'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => [G.preset, G.level, G.masses.find(m => !m.off).current].join('/'))) === `${K.w}/70/5`,
+     '取り消すと、前の品・レベル・入れた値に戻る');
+  // 同じ品を選んでも何も起きない
+  await pickKaji(K.w);
+  ok(!(await shown('#gearModal')) && !(await shown('#outcomeModal')) && (await p.evaluate(() => G.masses.find(m => !m.off).current)) === 5,
+     '今と同じ品を選んでも何も変わらない');
+  // 記録が始まった後の 最初から: 結果を選ぶ(途中でやめた もある)。取り消しは出ない
+  await p.evaluate(() => { GameLog.ev('exec', { steps: [], cost: 0, lit: null }); renderAll(); });
+  await p.click('#resetBtn'); await p.waitForTimeout(100);
+  ok(await shown('#outcomeModal'), '記録が始まった後は結果を選ぶ画面');
+  ok((await p.evaluate(() => [...document.querySelectorAll('#outcomeRow .cand')].map(b => b.textContent).join(','))) === '大成功,成功,失敗,途中でやめた',
+     '結果は 大成功・成功・失敗・途中でやめた');
+  await p.click('#outcomeRow .cand:has-text("途中でやめた")'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => (JSON.parse(localStorage.getItem('kajiAdvisorLogQueueV1')) || []).length)) === 1, '記録が1件貯まる');
+  ok(!(await vis('#undoBtn')), '結果を選んだ後は「取り消す」は出ない(同じ対局を2回記録しない)');
+  // 仕上げた
+  await p.evaluate(() => { G.masses.forEach(m => { if(!m.off) m.current = m.zoneLow; }); GameLog.ev('exec', { steps: [], cost: 0, lit: null }); renderAll(); });
+  ok((await p.evaluate(() => document.querySelector('#calcBtn .btn-main').textContent)) === '仕上げた', '全マス到達で主ボタンが「仕上げた」');
+  await p.click('#calcBtn'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => [...document.querySelectorAll('#outcomeRow .cand')].map(b => b.textContent).join(','))) === '大成功,成功,失敗',
+     '仕上げた時の結果に「途中でやめた」は無い');
+  await p.click('#outcomeRow .cand:has-text("大成功")'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => G.preset === null ? 'x' : G.masses.every(m => m.current === 0) ? 'new' : 'old')) === 'new', '仕上げると同じ品の次の盤');
+  // みだれ打ちの後: 「当たらなかった(今の値)」の候補
+  await p.evaluate(() => { const i = G.masses.findIndex(m => !m.off); G.masses[i].current = 12; G.pending = [i]; G.randIn = [i]; G.obs = null; renderAll(); openPad('mass', i); });
+  ok((await txt('#padCand .cand-h')) === '当たらなかった' && (await txt('#padCand .cand')) === '12', 'みだれ打ちの後は「当たらなかった 12」の候補');
+  await p.evaluate(() => closePad());
+
+  /* ===== 鍛冶: 前の版の保存 ===== */
+  console.log('鍛冶: 前の版の保存');
+  const old = await p.evaluate(k => ({ temp: 850, focus: 150, level: 70, hammerId: 'miracle', star: 2, kotsu: false, trait: PRESETS[k].trait,
+    preset: k, masses: PRESETS[k].zones.map(([lo, hi], i) => ({ current: (PRESETS[k].off || []).includes(i) ? 0 : 7,
+      zoneLow: (PRESETS[k].off || []).includes(i) ? 0 : lo, zoneHigh: (PRESETS[k].off || []).includes(i) ? 0 : hi, off: (PRESETS[k].off || []).includes(i) })),
+    pending: [], hist: [{ name: 'たたく', tg: [0], tempAfter: 850 }], hs: 0, hsUsed: false, showRange: true }), K.w);
+  await go('kaji.html', { kajiAdvisorStateV1: old });
+  ok(!(await shown('#gearModal')) && !(await shown('#pickModal')), '前の版の保存なら初回の画面を出さない');
+  ok((await txt('#v-gear')) === '奇跡のハンマー★2 / 武器鍛冶Lv70 / コツなし', '前の版のレベル・ハンマー・★・コツが戻る');
+  ok(Number(await txt('#v-temp')) === 850 && Number(await txt('#v-focus')) === 150, '温度・集中力が戻る');
+  await pickKaji(K.t);
+  ok(await shown('#gearModal') && (await p.inputValue('#gearLv')) === '', '別の職人(道具鍛冶)はレベルを聞く(前の版は職人ごとのレベルを持っていない)');
+  await p.click('#gearModal .pad-close');
+  await go('kaji.html', { kajiAdvisorStateV1: Object.assign({}, old, { preset: '廃止した商材' }) });
+  ok((await p.evaluate(() => G.preset)) === 'custom' && (await p.evaluate(() => G.masses.filter(m => !m.off).every(m => m.current === 7))), '廃止した品は、盤のまま手動設定で開く');
+  await p.goto(BASE + 'index.html'); await p.waitForTimeout(200);
+  ok((await txt('#st-kaji')) === '打ちかけ: 手動設定', 'トップページに「打ちかけ: 手動設定」');
+
+  /* ===== 裁縫: 初めての人 ===== */
+  console.log('裁縫: 初めての人');
+  await go('sew.html');
+  ok(await shown('#pickModal'), 'レシピを選ぶ画面が開いている');
+  ok((await p.evaluate(() => document.querySelector('#calcBtn .btn-main').textContent)) === 'レシピを選ぶ', '主ボタンは「レシピを選ぶ」');
+  ok(await dis('#resetBtn'), '最初から は押せない');
+  const R = await p.evaluate(() => SEW_RECIPES.find(r => r.cloth === 'normal').name);
+  await p.fill('#pkSearch', R);
+  await p.click('.pk-item >> nth=0'); await p.waitForTimeout(150);
+  ok(await shown('#gearModal'), 'レシピを選ぶと「レベルとさいほう針」の画面');
+  ok((await txt('#gearLvH')) === 'さいほう職人のレベル' && (await txt('#gearStarH')) === 'さいほう針の★', '欄は「さいほう職人のレベル」「さいほう針の★」');
+  await gear(70, 'miracle', 2);
+  await p.click('#gearOk'); await p.waitForTimeout(200);
+  ok((await p.evaluate(() => !!S.g)), '盤が出る');
+  ok((await txt('#v-gear')) === '奇跡のさいほう針★2 / さいほう職人Lv70', '設定の見出しは「奇跡のさいほう針★2 / さいほう職人Lv70」');
+  const rid = await p.evaluate(() => S.recipeId);
+  await p.click('#s-recipe'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => PICK.cat !== null && PICK.band !== null)), '選ぶ画面は今のレシピの段から開く');
+  await p.click(`.pk-item.cur`); await p.waitForTimeout(100);
+  ok(!(await shown('#gearModal')) && (await p.evaluate(() => S.recipeId)) === rid, '今と同じレシピを選んでも何も変わらない');
+  await p.reload(); await p.waitForTimeout(300);
+  ok(!(await shown('#gearModal')) && !(await shown('#pickModal')), '開き直すと、初回の画面も選ぶ画面も出ない');
+
+  /* ===== 裁縫: 前の版の保存 ===== */
+  console.log('裁縫: 前の版の保存');
+  await go('sew.html', { sewAdvisorStateV1: { recipeId: rid, level: 75, needle: 'silver', star: 1, kotsu: false, g: null, phase: 'none', undo: [] } });
+  ok(!(await shown('#gearModal')), '前の版の保存なら初回の画面を出さない');
+  const R2 = await p.evaluate(id => SEW_RECIPES.find(r => r.id !== id).name, rid);
+  await p.fill('#pkSearch', R2);
+  await p.click('.pk-item >> nth=0'); await p.waitForTimeout(150);
+  ok(!(await shown('#gearModal')) && (await txt('#v-gear')) === '銀のさいほう針★1 / さいほう職人Lv75 / コツなし', '前の版のレベル・針・★・コツで始まる');
+
+  await b.close();
+  console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

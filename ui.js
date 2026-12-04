@@ -2,7 +2,27 @@
    画面(鍛冶アドバイザー)
    ・描画、テンキー、設定、保存、起動処理。
    ・計算は engine.js の関数を呼ぶ。engine.js の後に読み込む。
+   ・入り方は裁縫と同じ: 商材を選ぶまで盤は無い(engine.js の既定の商材は試験用。画面では使わない)。
+     初めてその職人の商材を作る時は、作り始める前に「レベルとハンマー」の画面(gear.js)を出す(利用者 2026-12-03)。
    ===================================================================== */
+
+/* ====== 職人・レベル・コツ ======
+   ゲームでは武器・防具・道具鍛冶は別の職人で、レベルも職人ごとに別(ハンマーは3つで同じ物を使う)。
+   だからレベルは職人ごとに覚える(G.levels)。手動設定はどの職人の品か分からないので、別に持つ(入った時の商材のレベルを引き継ぐ)。
+   レシピのコツはゲームでは品ごとにつかむので、商材ごとに覚える(G.kotsuOf)。初めての商材は最後に選んだ値(G.kotsuLast)。 */
+G.preset = null; G.masses = [];
+G.levels = {}; G.gearSet = false; G.kotsuOf = {}; G.kotsuLast = true; G.randIn = [];
+const JOB_LABEL = { 武器:'武器鍛冶', 防具:'防具鍛冶', 道具:'道具鍛冶', custom:'職人' };
+function jobOf(k){ return k === 'custom' ? 'custom' : (PRESETS[k] && PRESETS[k].job) || 'custom'; }
+function kotsuFor(k){ return typeof G.kotsuOf[k] === 'boolean' ? G.kotsuOf[k] : G.kotsuLast !== false; }
+function itemName(){ return G.preset === 'custom' ? '手動設定' : PRESETS[G.preset] ? PRESETS[G.preset].name : ''; }
+function hsOpen(){ return G.level >= HS_SKILL.lv; }      // 必殺(ヘパイトスの炎)を覚えているか
+function fullFocus(){ return (FOCUS_CAP[G.level] || FOCUS_CAP[80]) + (HAMMERS[G.hammerId] ? HAMMERS[G.hammerId].focusBonus : 0); }
+// 盤を始めた時のままか(最初から を押しても何も変わらない時は、ボタンを押せない見た目にする)
+function boardTouched(){
+  return G.hist.length > 0 || G.masses.some(m => m.current > 0) || G.temp !== 1000 || G.focus !== fullFocus()
+      || !!G.hs || !!G.hsUsed || litMassIndex !== null;
+}
 
 /* ====== 点灯マスの選択(威力会心率上昇) ====== */
 // 点灯マスの選択が必要な局面か。
@@ -234,12 +254,17 @@ function traitLabel(t){ return TRAIT_LABEL[t] || t; }
 const HS_STATES = { none:[0, false], charged:[1, false], active:[2, true], used:[0, true] };
 const HS_LABEL = { none:'なし', charged:'チャージ', active:'効果中', used:'使用済み' };
 function hsKey(){ return G.hs === 1 ? 'charged' : G.hs === 2 ? 'active' : G.hsUsed ? 'used' : 'none'; }
+// 見出しの種類と地金特性を、品名の前に2段の小さな字で出す(1行に並べると品名が「ネビュラスブレ…」と切れた。裁縫と同じ作り)
+function setGrp(el, lines){
+  el.replaceChildren(...lines.map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+}
 function renderHeader(){
-  // 複数商材を扱うので、今どれを打っているかを最上段に常時出す
-  const pp = PRESETS[G.preset];
+  // 複数商材を扱うので、今どれを打っているかを最上段に常時出す。種類の横に地金特性も出す(裁縫の「からだ上・光布」と同じ形)。
+  // 商材を選ぶまでは「商材 / 選んでください」(裁縫の「レシピ / 選んでください」と同じ)
+  const has = !!G.preset, pp = PRESETS[G.preset];
   const nm = document.getElementById('v-name'), gp = document.getElementById('v-grp');
-  if(nm) nm.textContent = G.preset === 'custom' ? '手動設定' : (pp ? pp.name : '');
-  if(gp) gp.textContent = G.preset !== 'custom' && pp && pp.grp ? pp.grp : '';
+  if(nm) nm.textContent = !has ? '選んでください' : G.preset === 'custom' ? '手動設定' : (pp ? pp.name : '');
+  if(gp) setGrp(gp, !has ? ['商材'] : G.preset !== 'custom' && pp && pp.grp ? [pp.grp, traitLabel(G.trait)] : []);
   // 手動設定のときだけ、使用中のマス数と地金特性をヘッダに出す
   const chip = document.getElementById('v-cust');
   if(chip){
@@ -250,15 +275,31 @@ function renderHeader(){
       chip.style.display = '';
     }else chip.style.display = 'none';
   }
+  // 設定の見出しと「レベルとハンマー」の欄: 「光のハンマー★3 / 武器鍛冶Lv80」(何の★か・どの職人のレベルかを書く)
   const hm = HAMMERS[G.hammerId];
-  document.getElementById('v-gear').textContent =
-    (hm ? hm.name : G.hammerId) + '★' + G.star + ' / Lv' + G.level + (G.kotsu === false ? ' / コツなし' : '');
-  document.getElementById('v-temp').textContent = G.temp;
-  document.getElementById('v-focus').textContent = G.focus;
+  const gear = !G.gearSet ? '' : (hm ? hm.name : G.hammerId) + '★' + G.star
+             + (has ? ' / ' + JOB_LABEL[jobOf(G.preset)] + 'Lv' + G.level : '');
+  document.getElementById('v-gear').textContent = gear + (has && G.kotsu === false ? ' / コツなし' : '');
+  document.getElementById('v-gear2').textContent = gear || '—';
+  // 商材を選ぶまでは、盤に関わる欄・ボタンは押せない見た目にする(押しても何も起きないため)
+  document.getElementById('s-gear').disabled = !has;
+  const ko = document.getElementById('s-kotsu');
+  ko.disabled = !has; ko.value = G.kotsu === false ? '0' : '1';
+  // 地金特性は商材で決まる。手動設定の時だけ選べる
+  const tr = document.getElementById('s-trait');
+  tr.disabled = G.preset !== 'custom'; tr.value = G.trait;
+  ['st-temp', 'st-focus', 'hsBox'].forEach(id => document.getElementById(id).classList.toggle('off', !has));
+  document.getElementById('resetBtn').disabled = !has || !(GameLog.active() || boardTouched());
+  document.getElementById('skAcc').style.display = has ? '' : 'none';
+  document.getElementById('lgRow').style.display = has ? '' : 'none';
+  document.getElementById('v-temp').textContent = has ? G.temp : '—';
+  document.getElementById('v-focus').textContent = has ? G.focus : '—';
   // 必殺: なし → (チャージが来たら選ぶ)チャージ → (使う)効果中 → (叩く)使用済み
   const hsBox = document.getElementById('hsBox'), hsV = document.getElementById('v-hs');
   if(hsBox && hsV){
-    hsV.textContent = HS_LABEL[hsKey()];
+    // 必殺(ヘパイトスの炎)を覚えるレベルに届いていない時は欄を出さない(裁縫の無我の境地と同じ)
+    hsBox.style.display = hsOpen() ? '' : 'none';
+    hsV.textContent = has ? HS_LABEL[hsKey()] : '—';   // 商材を選ぶまでは温度・集中力と同じく「—」
     hsBox.classList.toggle('on', G.hs === 1 || G.hs === 2);
     hsBox.classList.toggle('used', !G.hs && !!G.hsUsed);
   }
@@ -266,14 +307,14 @@ function renderHeader(){
   // 出すのは点灯中のマス(今の状態)だけ。温度の効果と「開始直後」は、見ても分かりにくく打ち方も変わらないので出さない。
   // 数値の入力待ちと光ったマスの選択は、マスの「入力」の印・入力の画面・主ボタンで分かるので出さない(どれも利用者の指示)
   if(!G.pending.length && !needLitPick() && litMassIndex !== null)
-    b.push(`<span class="badge rate">マス${litMassIndex+1}が点灯中${litPickMode()?'(別のマスをタップで選び直し)':''}</span>`);
+    b.push(`<span class="badge rate">マス${litMassIndex+1}が点灯中</span>`);   // 選び直せるマスは盤の印(litpick)で分かる
   const bx = document.getElementById('badges');
   bx.innerHTML = b.join('');
   bx.style.display = b.length ? '' : 'none';
 }
 
 function renderSkills(){
-  const rows = ['<tr><th>技</th><th>ロール</th><th class="cst">消費</th><th class="cst">会心</th></tr>'];
+  const rows = ['<tr><th>技</th><th>伸び</th><th class="cst">消費</th><th class="cst">会心</th></tr>'];
   // 技の倍率(SKILL_MULT)の小さい順に並べる。同じ倍率は覚えるレベルの順のまま、数値の無い温度操作は最後
   const order = s => s.key ? SKILL_MULT[s.key] : 99;
   const list = SKILLS.filter(s => s.lv <= G.level).sort((a, b) => order(a) - order(b))
@@ -290,7 +331,7 @@ function renderSkills(){
   // 表は技ごとなのでマス単位の値を出せない。点灯中はその旨を添えて、表の値を鵜呑みにさせない
   if(G.trait === 'kaishin' && litMassIndex !== null)
     rows.push(`<tr><td colspan="4" style="font-size:11px;color:var(--dim)">`
-      + `上は通常マスの値。点灯中のマス${litMassIndex+1}はロール2倍・会心率+${Math.round(LIT_BONUS*100)}%</td></tr>`);
+      + `上は通常マスの値。点灯中のマス${litMassIndex+1}は伸び2倍・会心率+${Math.round(LIT_BONUS*100)}%</td></tr>`);
   document.getElementById('skTable').innerHTML = rows.join('');
   // 温度の効果の説明(会心率+400%・消費半減など)。毎手見るものではないので、技一覧の中に置く
   const note = document.getElementById('skNote'); if(note) note.innerHTML = traitNote();
@@ -342,10 +383,8 @@ function renderRec(){
   const el = document.getElementById('rec');
   if(G.pending.length){ el.innerHTML = ''; return; }
   if(!G.rec){
-    // 計算を押す直前に目に入る所なので、ゲームと合わせる案内はここに出す。要るのは打ち始める前
-    // (ゲームの途中でアプリを開いた時など)だけなので、1手でも反映したら出さない
-    const hint = G.msg || (G.hist.length ? '' : 'ゲームと違う時は、盤面・温度・集中力を押して直す');
-    el.innerHTML = hint ? '<div class="rec-empty">' + hint + '</div>' : '';
+    // 案内の文は出さない(画面の決まり)。ゲームと違う時に直せることは、温度・集中力の欄の ✎ と盤のマスで分かる
+    el.innerHTML = G.msg ? '<div class="rec-empty">' + G.msg + '</div>' : '';
     return;
   }
   const r = G.rec;
@@ -492,6 +531,7 @@ function syncCalcButton(){
 //   推奨手あり → 「打った」= 手順の1手目を実行済みとして反映する
 //   それ以外   → 推奨手を計算
 function primaryAction(){
+  if(!G.preset) return { kind:'pick', label:'商材を選ぶ', run: openPicker };
   if(G.pending.length){
     const n = G.pending.length;
     return { kind:'input', label:'結果を入力', sub:`マス${G.pending[0]+1}` + (n > 1 ? `・残り${n}マス` : ''),
@@ -505,8 +545,10 @@ function primaryAction(){
              run: () => applyExecuted(n) };
   }
   const active = G.masses.filter(m => !m.off);
-  // 戻りの地金では超過も取り戻せるので、超過が残る間は続ける(boardDone)
-  if(active.length && boardDone(G.masses, G.trait)) return { kind:'end', label:'全マス到達' };
+  // 全マス到達(戻りの地金では超過も取り戻せるので、超過が残る間は続ける。boardDone)・温度切れで、やり直しの推奨も無ければ、
+  // 仕上げる。結果を選ぶと同じ商材の次の盤になる(裁縫の「しあげた」と同じ)
+  if((active.length && boardDone(G.masses, G.trait)) || G.temp <= 0)
+    return { kind:'finish', label:'仕上げた', sub:'結果を選ぶ', run: finishGame };
   return { kind:'calc', label:'推奨手を計算', run: doCalc };
 }
 function onPrimary(){
@@ -522,13 +564,11 @@ function onPrimary(){
 function renderExec(){
   const el = document.getElementById('execPanel');
 
-  if(G.pending.length){
-    const names = G.pending.map(i=>'マス'+(i+1));
-    // 入力は主ボタンから順に進む。別の順で入れたい時は盤面のマスをタップすればよい
-    el.innerHTML =
-      `<div class="exec"><div class="need-box">
-         <div class="d">${names.join('・')} の結果待ち(温度・集中力は反映済み)</div>${G.msg ? `<div class="d">${G.msg}</div>` : ''}
-       </div></div>`;
+  // 入力を待つマスは、主ボタン(「結果を入力 マス1・残り2マス」)と盤の「入力」の札で分かるので、文では出さない(裁縫と同じ)。
+  // 入力は主ボタンから順に進む。別の順で入れたい時は盤面のマスをタップすればよい。
+  // 戻りを分けられなかった時の文(G.msg)だけは、どのマスを直すかを盤の印で示せないので残す
+  if(G.pending.length && G.msg){
+    el.innerHTML = `<div class="exec"><div class="need-box"><div class="d">${G.msg}</div></div></div>`;
     return;                                   // 主ボタンと取り消しの状態は syncCalcButton が決める
   }
   el.innerHTML = '';
@@ -538,7 +578,7 @@ function applyExecuted(k){
   if(!G.plan.length || k<1 || k>G.plan.length) return;
   const steps = G.plan.slice(0, k);
   const cost = steps.reduce((a,x)=>a+x.cost, 0);
-  if(cost > G.focus){ alert('集中力が足りません'); return; }
+  if(cost > G.focus) return;     // 集中力の足りない手順は押せない(「ここまで打った」は足りる所までしか出さない)
 
   // 点灯マスは今の手番だけのもの。温度が変わると引き直されるので、実行前に控える。
   // 手順は200℃の倍数で打ち切っているので、点灯が効くのは1手目だけ。
@@ -547,7 +587,7 @@ function applyExecuted(k){
   ensurePosts();
   G.undoSnap = { temp:G.temp, focus:G.focus, lit:litMassIndex, hs:G.hs, hsUsed:G.hsUsed,
     masses:G.masses.map(m=>({...m})), pending:G.pending.slice(), histLen:G.hist.length,
-    posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice() };
+    posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice(), randIn:G.randIn.slice() };
   steps.forEach((st, k) => G.hist.push({name:st.name, tg:st.tg.slice(), tempAfter:st.tempAfter,
                                         lit: k === 0 ? litNow : null}));
   GameLog.ev('exec', { steps: steps.map(st => ({ sk: st.name, tg: st.tg.map(i => i + 1), tempAfter: st.tempAfter })),
@@ -570,7 +610,7 @@ function applyExecuted(k){
   let t2 = G.undoSnap.temp;
   const firstOf = {};
   // 必殺: 使った後の最初の打撃は、当たったマスがすべて会心(会心率 1)。打つと効果が消える
-  let hsNow = G.hs || 0;
+  let hsNow = hsOpen() ? (G.hs || 0) : 0;
   steps.forEach((st, k) => {
     const sk = skillByName(st.name);
     const sure = hsNow === 2 && !!(sk && sk.key);
@@ -639,9 +679,9 @@ function applyExecuted(k){
       msgAfter = '戻りで値が変わったマスは、盤面のマスをタップして直してください';
     }
   }
-  if(steps.some(isRandom))
-    msgAfter = 'みだれ打ちの後は、各マスの今の値' + (mdSteps.length ? '(戻りがあれば戻った後の値)' : '')
-             + 'を入れてください。当たらなかったマスはそのまま「決定」';
+  // みだれ打ちは当たったマスが分からない。入力の画面に「当たらなかった(今の値)」の候補を出す(openPad)。前は文で案内していた
+  G.randIn = [];
+  steps.forEach(st => { if(isRandom(st)) st.tg.forEach(i => { if(!G.randIn.includes(i)) G.randIn.push(i); }); });
   // 打っていないのに戻るかもしれないマスを先に聞く(候補が少なく、減っていれば他のマスの候補を絞れる)
   G.pending = [...hit].sort((a,b) => ((G.obs[b] && G.obs[b].modoriOnly) ? 1 : 0) - ((G.obs[a] && G.obs[a].modoriOnly) ? 1 : 0) || a - b);
 
@@ -656,8 +696,15 @@ function applyExecuted(k){
 
 function undoExec(){
   if(!G.undoSnap) return;
-  GameLog.ev('undo');
   const u = G.undoSnap;
+  // 商材の切り替え・最初から・盤の大きさ・手動設定・ゾーンの反映の前の状態(記録が始まる前の切り替えなど。withOutcome)
+  if(u.full){
+    GameLog.ev('undo', { full: true });
+    applyState(u.full);
+    renderAll(); save();
+    return;
+  }
+  GameLog.ev('undo');
   G.temp = u.temp; G.focus = u.focus;
   litMassIndex = (typeof u.lit === 'number') ? u.lit : null;
   G.hs = u.hs || 0; G.hsUsed = !!u.hsUsed;
@@ -667,6 +714,7 @@ function undoExec(){
   // 理想値の分布も戻す。戻さないと、取り消した打撃の観測が残ったままになる
   if(Array.isArray(u.posts)) G.posts = u.posts.map(p=>p.slice());
   if(Array.isArray(u.obs))   G.obs = u.obs.slice();
+  G.randIn = Array.isArray(u.randIn) ? u.randIn.slice() : [];
   G.undoSnap = null;
   G.rec = null; G.plan = []; G.msg = null;
   renderAll(); save();
@@ -691,6 +739,7 @@ function setCalcProgress(pct, label){
   }
 }
 async function doCalc(){
+  if(!G.preset) return;
   // 探索中の二重押しを防ぐ。計算中に求められた時は控えておき、局面が変わっていれば終わった所で計算し直す
   if(CALC_BUSY){ CALC_AGAIN = true; return; }
   // 叩いたマスの数値が未入力のまま計算すると、打つ前の値で次の手を決めてしまう
@@ -713,7 +762,7 @@ async function doCalc(){
   try{
     key0 = calcKey();
     const cfg = cfgOf();
-    HS = G.hs || 0;                   // 必殺の状態(先読みの Worker には mcSnapshot で渡る)
+    HS = hsOpen() ? (G.hs || 0) : 0;  // 必殺の状態(先読みの Worker には mcSnapshot で渡る)。覚える前のレベルなら無い
     // 直前に打った手(火力上げの直後に冷やし込み、のような打ち消し合う温度操作を選ばないため)
     const lastH = G.hist.length ? G.hist[G.hist.length - 1] : null, lastSk = lastH ? skillByName(lastH.name) : null;
     PREV_SK = lastSk ? lastSk.id : null;
@@ -726,10 +775,9 @@ async function doCalc(){
       G.rec = redo; G.msg = null;
       await MCPool.plan(ms, cfg, G.rec);
       if(!moved()) GameLog.ev('rec', { sk: G.rec.sk.name, tg: G.rec.tg.map(i => i + 1), redo: true });
-    } else if(boardDone(ms, G.trait)){
-      G.rec=null; G.plan=[]; G.msg='<span style="color:var(--green)">全マス到達 — 仕上げてください</span>';
-    } else if(G.temp<=0){
-      G.rec=null; G.plan=[]; G.msg='温度切れ';
+    } else if(boardDone(ms, G.trait) || G.temp<=0){
+      // 全マス到達・温度切れ。主ボタンが「仕上げた」になる(文では案内しない)
+      G.rec=null; G.plan=[]; G.msg=null;
     } else {
       G.msg=null;
       // 先読みは Worker に分担させる(使えない環境では画面側で計算する。どちらも同じ手になる)
@@ -831,6 +879,7 @@ function pickValue(idx, val, wasCrit, red){
   G.masses[idx].current = val;
   if(G.obs) G.obs[idx] = null;
   G.pending = G.pending.filter(i => i !== idx);
+  G.randIn = G.randIn.filter(i => i !== idx);
   // 戻りは1回に1マスだけ。減ったマスが分かったら、他のマスは減っていない
   if(red && G.obs){
     for(const j of G.pending.slice()){
@@ -850,9 +899,13 @@ function pickValue(idx, val, wasCrit, red){
   save();
 }
 function openPad(kind, idx){
+  if(!G.preset) return;                     // 商材を選ぶ前は欄を押せない(見た目も押せない形)
   padTarget=kind; padIdx=idx; padBuf=''; padOp=null;
   let title='';
   const cand = (kind === 'mass') ? candidateValues(idx) : null;
+  // みだれ打ちの後で当たったか分からないマス: 「当たらなかった(今の値)」を1つ押すだけで入れられるようにし、
+  // 当たった時の値はその下のテンキーで入れる(前は「当たらなかったマスはそのまま「決定」」と文で案内していた)
+  const rand = kind === 'mass' && !cand && G.pending.includes(idx) && G.randIn.includes(idx);
   if(kind==='mass'){
     // 見出しはマスの番号だけ(利用者の指示)。戻りの後の値を入れる時は、入れる値を間違えないようにその旨を添える
     title = `マス${idx+1}` + (cand && cand.modori ? '(戻りの後の値)' : '');
@@ -878,6 +931,12 @@ function openPad(kind, idx){
       + `<button class="cand-more" onclick="showKeys()">一覧に無い値を自分で入力する</button>`;
       box.style.display = 'block';
       if(keys) keys.style.display = 'none';       // 候補があるならテンキーは畳む
+    } else if(rand){
+      const v = Math.round(G.masses[idx].current);
+      box.innerHTML = `<div class="cand-grp"><span class="cand-h n">当たらなかった</span>`
+        + `<div class="cand-row"><button class="cand" onclick="pickValue(${idx},${v},false,false)">${v}</button></div></div>`;
+      box.style.display = 'block';
+      if(keys) keys.style.display = '';
     } else {
       box.innerHTML=''; box.style.display='none';
       if(keys) keys.style.display = '';
@@ -944,18 +1003,22 @@ function updatePad(){
   document.getElementById('padVal').textContent = val;
   const rEl = document.getElementById('padRes');
   if(rEl) rEl.textContent = padOp ? `= ${res}` : `現在 ${cur}`;
+  // 数字を入れるまで「決定」は押せない(裁縫と同じ。前は空のまま押すと今の値のまま閉じていた)
+  const ok = document.getElementById('padOk');
+  if(ok) ok.disabled = padBuf === '';
   const p=document.getElementById('kPlus'), m=document.getElementById('kMinus');
   if(p) p.classList.toggle('on', padOp==='plus');
   if(m) m.classList.toggle('on', padOp==='minus');
 }
 
 function commit(){
+  if(padBuf === '') return;                  // 数字を入れるまで押せない(updatePad)
   const cur = curValue();
   const n = Number(padBuf||'0');
   let v;
   if(padOp==='plus') v = cur + n;
   else if(padOp==='minus') v = cur - n;
-  else v = padBuf==='' ? cur : n;    // 何も入力していなければ現状維持
+  else v = n;
   v = Math.max(0, v);
   GameLog.ev('edit', { target: padTarget, mass: padTarget === 'mass' ? padIdx + 1 : null, val: v });
   let lastInput = false;                     // この入力で入力待ちが全て埋まったか
@@ -971,6 +1034,7 @@ function commit(){
     const wasPending = G.pending.includes(padIdx);
     wasPendingMass = wasPending;
     G.pending = G.pending.filter(i => i !== padIdx);
+    G.randIn = G.randIn.filter(i => i !== padIdx);
     if(!G.pending.length) G.msg = null;
     lastInput = wasPending && !G.pending.length;
   }
@@ -990,71 +1054,100 @@ function commit(){
 }
 
 /* ====== 設定 ====== */
-function readSettings(){
-  G.level = Number(document.getElementById('s-level').value)||80;
-  G.hammerId = document.getElementById('s-hammer').value;
-  G.star = Number(document.getElementById('s-star').value);
-  G.kotsu = document.getElementById('s-kotsu').value === '1';
-  G.trait = document.getElementById('s-trait').value;
+// レベルとハンマーの画面(gear.js。裁縫と同じ部品)。job のレベルと、ハンマー・ハンマーの★を選ぶ。
+// ハンマーは3つの鍛冶で同じ物なので、選んであれば選んだ状態で開く。レベルはその職人を初めて作る時は空で開く
+function openGear(job, okLabel, onOk){
+  GearSheet.open({ title:'レベルとハンマー', levelLabel: job === 'custom' ? '職人レベル' : JOB_LABEL[job] + 'のレベル',
+    toolLabel:'ハンマー', level: G.levels[job] || null, tool: G.gearSet ? G.hammerId : null, star: G.gearSet ? G.star : null,
+    okLabel, onOk: (level, tool, star) => onOk({ level, tool, star }) });
 }
-function applySettings(){
-  const before = G.level + '/' + G.hammerId;
-  const traitBefore = G.trait;
-  readSettings();
-  // 地金特性を切り替えたら点灯の記録は意味を失う。
-  // 残すと威力会心率上昇に戻したとき、古い点灯が復活する。
-  if(G.trait !== traitBefore) clearLit();
-  // レベル・ハンマー・★・コツ・地金特性はロールか会心率に効く。
-  // 変更後に古い推奨手と勝率を残すと、別条件の計算結果を見せることになる。
+function setGear(job, g){ G.levels[job] = g.level; G.hammerId = g.tool; G.star = g.star; G.gearSet = true; }
+// 設定の欄の「レベルとハンマー」から直す(今の商材の職人のレベルと、ハンマー)。
+// 打ち始める前なら、集中力を新しい上限で入れ直す。打ち始めた後は、集中力は今の値(ゲームに合わせた値)のまま
+// (前は上限の差をどうするか確かめの画面で聞いていた。差でずらすと、合わせた値が変わったり負になったりする)
+function openGearEdit(){
+  if(!G.preset) return;
+  const job = jobOf(G.preset);
+  openGear(job, '決定', g => {
+    const fresh = !GameLog.active() && !boardTouched();
+    const before = [G.level, G.hammerId, G.star].join('/');
+    setGear(job, g);
+    G.level = g.level;
+    if(before === [G.level, G.hammerId, G.star].join('/')) return;
+    if(fresh) G.focus = fullFocus();
+    if(!hsOpen()){ G.hs = 0; G.hsUsed = false; }     // 必殺を覚える前のレベルにした
+    // レベル・ハンマー・★は伸びと会心率に効く。古い推奨手は別の条件の計算なので消す
+    G.rec = null; G.plan = []; G.msg = null;
+    renderAll(); save();
+  });
+}
+// この商材のコツ(商材ごとに覚える)
+function onKotsuChange(v){
+  if(!G.preset) return;
+  G.kotsu = v === '1'; G.kotsuOf[G.preset] = G.kotsu; G.kotsuLast = G.kotsu;
   G.rec = null; G.plan = [];
-  const cap = FOCUS_CAP[G.level] || FOCUS_CAP[80];
-  const full = cap + (HAMMERS[G.hammerId]?HAMMERS[G.hammerId].focusBonus:0);
-  // 打ち始めた後に設定を触っても、進行中の集中力を勝手に満タンへ戻さない。
-  // 上限が変わる項目(レベル・ハンマー)を変えた時だけ確認して入れ替える。
-  const started = G.hist.length > 0 || G.masses.some(m=>m.current > 0);
-  if(!started){
-    G.focus = full;
-  }else if(before !== G.level + '/' + G.hammerId){
-    if(confirm('集中力の上限が変わります。現在値を ' + full + ' に入れ直しますか?\n' +
-               'キャンセルすると今の ' + G.focus + ' のまま続けます。')) G.focus = full;
-  }
+  renderAll(); save();
+}
+// 地金特性(手動設定の時だけ選べる。登録してある商材は商材で決まる)
+function onTraitChange(v){
+  if(G.preset !== 'custom' || v === G.trait) return;
+  G.trait = v;
+  // 地金特性を切り替えたら点灯の記録は意味を失う。残すと威力会心率上昇に戻したとき、古い点灯が復活する
+  clearLit();
+  G.rec = null; G.plan = [];
   renderAll(); save();
 }
 
-// 素材の選択が変わった時(v は選んだ商材のキー)。手動設定ならゾーン入力欄を出す。
-function onPresetChange(v){
+/* ====== 商材の選択・最初から・仕上げた ======
+   ・記録が始まる前(1手目を「打った」より前)は、すぐ行い、「取り消す」で前の状態(商材・設定・盤・値・入力待ち・観測)に戻せる。
+     確かめの画面は出さない(画面の決まり。前はブラウザの確かめの画面を出していた)。
+   ・記録が始まった後は、結果を選んでから行う(利用者の指示の記録のため)。選んだ結果で記録を閉じて送るので、
+     取り消しでは戻さない(戻すと同じ対局を2回記録してしまう)。 */
+function stateObj(){
+  return JSON.parse(JSON.stringify({ v:2, preset:G.preset, name:itemName(), trait:G.trait,
+    temp:G.temp, focus:G.focus, masses:G.masses, lit:litMassIndex, pending:G.pending, hist:G.hist, posts:G.posts, obs:G.obs,
+    hs:G.hs, hsUsed:G.hsUsed, randIn:G.randIn, showRange:G.showRange,
+    levels:G.levels, gearSet:G.gearSet, hammerId:G.hammerId, star:G.star, kotsuOf:G.kotsuOf, kotsuLast:G.kotsuLast }));
+}
+function withOutcome(fn, mode){
+  if(GameLog.active()){ askOutcome(fn, mode); return; }
+  const snap = G.preset ? { full: stateObj() } : null;
+  fn();
+  if(snap){ G.undoSnap = snap; syncCalcButton(); }
+}
+// 選ぶ画面で商材を選んだ時。今と同じ商材なら何もしない。その職人のレベル(とハンマー)をまだ選んでいなければ、先に選んでもらう
+function pickItem(k){
+  closePicker();
+  if(k === G.preset) return;
+  const job = jobOf(k);
+  // 手動設定は、今の商材のレベルを引き継ぐ(打っている途中でゾーンを直すために入ることが多い)
+  const known = G.gearSet && (k === 'custom' && G.preset ? true : !!G.levels[job]);
+  const go = g => {
+    if(k === 'custom'){ enterCustom(g); return; }
+    withOutcome(() => { if(g) setGear(job, g); G.preset = k; resetAll(); }, 'reset');
+  };
+  if(known) go(null); else openGear(job, '始める', go);
+}
+// 手動設定に入る。今の盤(ゾーン・値・記録)はそのままで、ゾーンを自分で直せるようにする。取り消しで前の商材に戻せる
+function enterCustom(g){
+  const snap = G.preset ? { full: stateObj() } : null;
+  if(g) setGear('custom', g);
+  else if(G.preset){ G.levels.custom = G.level; G.kotsuOf.custom = G.kotsu; }   // 今の商材の条件のまま
+  G.preset = 'custom';
+  G.level = G.levels.custom || G.level; G.kotsu = kotsuFor('custom');
+  if(G.masses.length !== 6 && G.masses.length !== 8) resetAll();               // 盤が無ければ作る
+  else { applyThreshold(); G.rec = null; G.plan = []; }
   const box = document.getElementById('zoneEdit');
-  if(v === 'custom'){
-    box.style.display = 'block';
-    // 手動設定は今の盤面(直前の素材のゾーン)を引き継いで始まる。許容誤差は使うマスの数で決まる。
-    G.preset = 'custom';
-    applyThreshold();
-    renderZoneRows();
-    // ゾーンの入力欄は設定の中にあるので、選んだら開いて見せる
-    const acc = document.getElementById('setAcc');
-    if(acc) acc.open = true;
-    renderAll(); save();
-    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    return;
-  }
-  // 打ち始めた後は、結果を選んでから切り替える(選ばなければ切り替えない)
-  if(GameLog.active()){ askOutcome(() => switchPreset(v)); return; }
-  const started = G.hist.length > 0 || G.masses.some(m=>m.current > 0);
-  // キャンセル時は G.preset を変えないので、見出しの商材名も入力欄もそのまま
-  if(started && !confirm('素材を変えると盤面と履歴が最初に戻ります。よろしいですか?')) return;
-  switchPreset(v);
+  box.style.display = 'block';
+  renderZoneRows();
+  // ゾーンの入力欄は設定の中にあるので、開いて見せる
+  const acc = document.getElementById('setAcc');
+  if(acc) acc.open = true;
+  if(snap) G.undoSnap = snap;
+  renderAll(); save();
+  box.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
-function switchPreset(v){
-  document.getElementById('zoneEdit').style.display = 'none';
-  G.preset = v;
-  // 素材ごとに地金特性が決まっているので、選択と同時に切り替える
-  const p = PRESETS[v];
-  if(p && p.trait){
-    const sel = document.getElementById('s-trait');
-    if(sel) sel.value = p.trait;
-  }
-  resetAll();
-}
+function finishGame(){ withOutcome(resetAll, 'finish'); }
 
 // 各マスのゾーン入力欄を描く
 function renderZoneRows(){
@@ -1081,13 +1174,10 @@ function renderZoneRows(){
 }
 // 手動設定の盤の大きさ(6マス=3段 / 8マス=4段)。8マスにすると、マス7・8を使わない状態で足す(チェックを入れて使う)。
 // 6マスに戻す時は、マス7・8を消す。盤の形が変わるので、盤面と履歴は最初に戻す。
+// 確かめの画面は出さず、取り消しで戻せる(打ち始めた後は結果を選んでから。withOutcome)
 function setCustomSize(n){
   if(G.preset !== 'custom' || (n !== 6 && n !== 8) || G.masses.length === n) return;
-  if(n === 6 && G.masses.slice(6).some(m => !m.off) && !confirm('マス7・8の設定を消して、6マスの盤にします。よろしいですか?')) return;
-  if(GameLog.active()){ askOutcome(() => resizeCustom(n)); return; }
-  const started = G.hist.length > 0 || G.masses.some(m => m.current > 0);
-  if(started && !confirm('盤の大きさを変えると、盤面と履歴が最初に戻ります。よろしいですか?')) return;
-  resizeCustom(n);
+  withOutcome(() => resizeCustom(n), 'reset');
 }
 function resizeCustom(n){
   if(n === 8) while(G.masses.length < 8) G.masses.push({ current:0, zoneLow:0, zoneHigh:0, off:true });
@@ -1140,6 +1230,7 @@ function applyZones(){
     return;
   }
   if(warn) warn.style.display = 'none';
+  const snap = { full: stateObj() };          // 反映で変わる値・観測・入力待ちを、取り消しで戻せるように
   for(const x of next){
     const m = G.masses[x.i];
     m.oLo = isFinite(x.lo) && x.lo > 0 ? x.lo : m.oLo;   // 控え(再有効化時の初期値)
@@ -1164,6 +1255,7 @@ function applyZones(){
   G.preset = 'custom';
   applyThreshold();                  // 使うマスの数が変わるので、許容誤差も決め直す
   G.rec = null; G.plan = [];
+  G.undoSnap = snap;
   renderZoneRows(); markZoneDirty(false); renderAll(); save();
 }
 
@@ -1172,85 +1264,120 @@ function syncActiveMask(){
   setActiveMask(G.masses.map(m => !m.off));
 }
 
+// 最初から。押しても何も変わらない時は押せない(renderHeader)。打ち始めた後は結果を選んでから、その前は取り消しで戻せる
 function confirmReset(){
-  // 打ち始めた後は、結果(大成功/成功/失敗/途中でやめた)を選ばないとリセットできない
-  if(GameLog.active()){ askOutcome(resetAll); return; }
-  const started = G.hist.length > 0 || G.masses.some(m=>m.current > 0);
-  if(started && !confirm('盤面・集中力・履歴をすべて初期状態に戻します。よろしいですか?')) return;
-  resetAll();
+  if(!G.preset || !(GameLog.active() || boardTouched())) return;
+  withOutcome(resetAll, 'reset');
 }
 
+// 今の商材で新しい盤を始める(レベル・コツ・地金特性は商材から決まる。前は設定の欄の値を読み直していた)
 function resetAll(){
-  readSettings();
-  const kind = G.preset || 'kagayaki';
-  // 手動設定なら現在のゾーンを保持し、数値だけ戻す
+  const kind = G.preset;
+  document.getElementById('zoneEdit').style.display = kind === 'custom' ? 'block' : 'none';
+  if(!kind){ clearBoard(); renderAll(); save(); return; }
+  const p = PRESETS[kind];
+  if(kind !== 'custom' && p && p.trait) G.trait = p.trait;       // 地金特性は商材で決まる
+  G.level = G.levels[jobOf(kind)] || G.level;
+  G.kotsu = kotsuFor(kind);
   // 手動設定はやり直しても、入力したゾーンと使用マスの設定を引き継ぐ
   const keep = (kind === 'custom' && (G.masses.length === 6 || G.masses.length === 8))
     ? G.masses.map(m=>({lo:m.zoneLow, hi:m.zoneHigh, off:!!m.off, oLo:m.oLo, oHi:m.oHi}))
-    : (PRESETS[kind] ? PRESETS[kind].zones : PRESETS.kagayaki.zones)
-        .map(([lo,hi],i)=>({lo, hi, off: !!(PRESETS[kind] && PRESETS[kind].off && PRESETS[kind].off.includes(i))}));
+    : (p ? p.zones : PRESETS.kagayaki.zones)
+        .map(([lo,hi],i)=>({lo, hi, off: !!(p && p.off && p.off.includes(i))}));
   // 使わないマスは「幅0のゾーンに到達済み」として保持する(手動設定のマス非表示と同じ扱い)
   G.masses = keep.map(k=>({current:0, zoneLow:k.off?0:k.lo, zoneHigh:k.off?0:k.hi, off:k.off,
                            oLo:k.oLo, oHi:k.oHi}));
   syncActiveMask();
   applyThreshold();
   G.temp = 1000; clearLit();
-  const cap = FOCUS_CAP[G.level] || FOCUS_CAP[80];
-  G.focus = cap + (HAMMERS[G.hammerId]?HAMMERS[G.hammerId].focusBonus:0);
+  G.focus = fullFocus();
   G.rec=null; G.plan=[];
-  G.pending=[]; G.undoSnap=null; G.msg=null; G.hist=[]; G.posts=null; G.obs=null;
+  G.pending=[]; G.undoSnap=null; G.msg=null; G.hist=[]; G.posts=null; G.obs=null; G.randIn=[];
   G.hs = 0; G.hsUsed = false;
   renderZoneRows();
   renderAll(); save();
 }
+// 商材を選ぶ前の状態(盤なし)
+function clearBoard(){
+  G.preset = null; G.masses = []; G.temp = 1000; G.focus = fullFocus();
+  G.rec = null; G.plan = []; G.pending = []; G.undoSnap = null; G.msg = null; G.hist = []; G.posts = null; G.obs = null; G.randIn = [];
+  G.hs = 0; G.hsUsed = false; clearLit();
+  syncActiveMask(); applyThreshold();
+}
 
 /* ====== 保存 ====== */
+// 盤と設定を1つにまとめて保存する(stateObj)。v:2 から、レベルは職人ごと・コツは商材ごと。
+// 盤が無い時(商材を選ぶ前)も、選んだレベル・ハンマーは残す
 const SKEY='kajiAdvisorStateV1';
 function save(){
-  try{ localStorage.setItem(SKEY, JSON.stringify({
-    temp:G.temp, focus:G.focus, masses:G.masses,
-    level:G.level, hammerId:G.hammerId, star:G.star, kotsu:G.kotsu, trait:G.trait, preset:G.preset, lit:litMassIndex,
-    pending:G.pending, showRange:G.showRange, hist:G.hist, posts:G.posts, obs:G.obs, hs:G.hs, hsUsed:G.hsUsed
-  })); }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify(stateObj())); }catch(e){}
 }
+// 前の版(v なし)の保存を今の形にする。何度読み直しても同じ結果になる
+//   ・レベルは1つしか持っていなかった。保存していた商材の職人(手動設定・廃止した商材は手動設定)にだけ入れる。
+//     ほかの職人は、初めてその職人の商材を選んだ時に聞く(ゲームでは職人ごとにレベルが別なので、同じとは限らない)
+//   ・ハンマー・ハンマーの★は3つの鍛冶で同じなので、そのまま使う(選んである扱い)
+//   ・廃止した商材は、盤(ゾーン・値・観測・入力待ち)をそのまま手動設定として開く(前は名前だけ別の商材になっていた)
+//   ・コツは保存していた商材にだけ入れ、初めての商材の値にもする
+function migrate(s){
+  if(s.v >= 2) return s;
+  const t = Object.assign({}, s, { v:2 });
+  if(t.preset && t.preset !== 'custom' && !PRESETS[t.preset]) t.preset = 'custom';
+  const lv = Math.round(Number(s.level));
+  t.levels = {};
+  if(t.preset && lv >= 1 && lv <= 80) t.levels[jobOf(t.preset)] = lv;
+  t.gearSet = true;
+  const k = typeof s.kotsu === 'boolean' ? s.kotsu : true;   // コツの欄を足す前の保存は「あり」(それまでの計算と同じ)
+  t.kotsuLast = k; t.kotsuOf = t.preset ? { [t.preset]: k } : {};
+  return t;
+}
+// 保存(または取り消しの控え)の状態を画面に戻す
+function applyState(s){
+  G.levels = (s.levels && typeof s.levels === 'object') ? Object.assign({}, s.levels) : {};
+  G.gearSet = !!s.gearSet;
+  if(HAMMERS[s.hammerId]) G.hammerId = s.hammerId;
+  if([0, 1, 2, 3].includes(s.star)) G.star = s.star;
+  G.kotsuOf = (s.kotsuOf && typeof s.kotsuOf === 'object') ? Object.assign({}, s.kotsuOf) : {};
+  G.kotsuLast = s.kotsuLast !== false;
+  G.showRange = typeof s.showRange === 'boolean' ? s.showRange : true;
+  const okBoard = s.preset && (s.preset === 'custom' || PRESETS[s.preset])
+               && Array.isArray(s.masses) && (s.masses.length === 6 || s.masses.length === 8);
+  if(!okBoard){ clearBoard(); document.getElementById('zoneEdit').style.display = 'none'; return; }
+  G.preset = s.preset;
+  G.trait = s.trait || (PRESETS[s.preset] && PRESETS[s.preset].trait) || 'shuchu';
+  if(!G.levels[jobOf(G.preset)]) G.levels[jobOf(G.preset)] = G.level;   // 盤があるのにレベルが無い保存(壊れた旧保存)
+  G.level = G.levels[jobOf(G.preset)];
+  G.kotsu = kotsuFor(G.preset);
+  G.temp = Number.isFinite(s.temp) ? s.temp : 1000;
+  G.masses = s.masses.map(m => Object.assign({}, m, { off: !!m.off }));
+  G.focus = Number.isFinite(s.focus) ? s.focus : fullFocus();
+  G.pending = Array.isArray(s.pending) ? s.pending.slice() : [];
+  G.hist = Array.isArray(s.hist) ? s.hist : [];
+  G.posts = Array.isArray(s.posts) ? s.posts : null;
+  G.obs = Array.isArray(s.obs) ? s.obs : null;
+  G.randIn = Array.isArray(s.randIn) ? s.randIn.slice() : [];
+  G.hs = (s.hs === 1 || s.hs === 2) ? s.hs : 0;
+  G.hsUsed = !!s.hsUsed;
+  if(!hsOpen()){ G.hs = 0; G.hsUsed = false; }      // 必殺を覚える前のレベルなら「なし」
+  syncActiveMask();
+  applyThreshold();                 // 許容誤差は素材で決まる(手動設定は使うマスの数)
+  // 保存データの点灯が今の盤面で成立するか確かめてから戻す
+  // (特性が違う・範囲外・使わないマス・到達済みなら捨てる)
+  const L = s.lit;
+  litMassIndex = (typeof L === 'number' && G.trait === 'kaishin' && G.masses[L]
+                  && !G.masses[L].off && G.masses[L].current < G.masses[L].zoneLow) ? L : null;
+  G.rec = null; G.plan = []; G.msg = null;
+  G.undoSnap = null;               // 取り消しは同一セッション内だけ
+  const box = document.getElementById('zoneEdit');
+  if(box) box.style.display = G.preset === 'custom' ? 'block' : 'none';
+  if(G.preset === 'custom') renderZoneRows();
+}
+// 起動時に読む。盤が戻れば true
 function load(){
-  try{
-    const s=JSON.parse(localStorage.getItem(SKEY));
-    if(!s||!s.masses||(s.masses.length!==6 && s.masses.length!==8)) return false;
-    Object.assign(G,s);
-    delete G.mc;                      // 旧版で保存された切り替え設定は使わない
-    // 保存データの点灯が今の盤面で成立するか確かめてから戻す
-    // (特性が違う・範囲外・使わないマス・到達済みなら捨てる)
-    const L = s.lit;
-    litMassIndex = (typeof L === 'number' && G.trait === 'kaishin' && G.masses[L]
-                    && !G.masses[L].off && G.masses[L].current < G.masses[L].zoneLow) ? L : null;
-    delete G.lit;
-    G.masses.forEach(m => { if(m.off === undefined) m.off = false; });
-    syncActiveMask();
-    delete G.customThreshold;          // 以前の版で手入力した許容誤差は使わない(使うマスの数で決まる)
-    applyThreshold();                 // 許容誤差は素材で決まる(手動設定は使うマスの数)
-    if(!Array.isArray(G.pending)) G.pending = [];
-    if(!Array.isArray(G.hist)) G.hist = [];
-    if(G.hs !== 1 && G.hs !== 2) G.hs = 0;
-    G.hsUsed = !!G.hsUsed;
-    if(typeof G.kotsu !== 'boolean') G.kotsu = true;   // コツの欄を足す前の保存データは「あり」(それまでの計算と同じ)
-    // 廃止した素材が保存データに残っていた場合は既定へ戻す
-    if(G.preset !== 'custom' && !PRESETS[G.preset]) G.preset = 'kagayaki';
-    if(typeof G.showRange !== 'boolean') G.showRange = true;
-    G.undoSnap = null;   // 取り消しは同一セッション内だけ
-    document.getElementById('s-level').value=G.level;
-    document.getElementById('s-hammer').value=G.hammerId;
-    document.getElementById('s-star').value=G.star;
-    document.getElementById('s-kotsu').value=G.kotsu ? '1' : '0';
-    document.getElementById('s-trait').value=G.trait;
-    delete G.barMax;                   // 以前の版で手入力したバーの最大値は使わない(自動で決まる)
-    if(G.preset === 'custom'){
-      const box = document.getElementById('zoneEdit');
-      if(box) box.style.display = 'block';
-      renderZoneRows();
-    }
-    return true;
-  }catch(e){ return false; }
+  let s = null;
+  try{ s = JSON.parse(localStorage.getItem(SKEY)); }catch(e){}
+  if(!s || typeof s !== 'object'){ clearBoard(); return false; }
+  try{ applyState(migrate(s)); }catch(e){ clearBoard(); return false; }
+  return !!G.preset;
 }
 
 /* ====== 起動 ====== */
@@ -1278,13 +1405,33 @@ let PICK = { job: null, grp: null };
 function openPicker(){
   const p = PRESETS[G.preset];
   PICK = (G.preset !== 'custom' && p && p.job) ? { job: p.job, grp: p.grp } : { job: null, grp: null };
+  document.getElementById('pkSearch').value = '';
   renderPicker();
   document.getElementById('pickModal').classList.add('show');
 }
 function closePicker(){ document.getElementById('pickModal').classList.remove('show'); }
+// 商材の行。作れるレベルは「職人Lv60」(裁縫と同じ書き方)。名前で探した時は、どの職人・種類の商材かも出す
+function itemBtn(k, where){
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const p = PRESETS[k];
+  const main = typeof p.rate === 'number' ? `<span class="pk-rate">約${p.rate}%</span>` : '<span class="pk-rate pending">検証中</span>';
+  const ref = typeof p.greedy === 'number' ? `<span class="pk-ref">簡易 ${Math.round(p.greedy / 5) * 5}%</span>` : '';
+  return `<button class="pk-item${k === G.preset ? ' cur' : ''}" data-key="${esc(k)}">`
+    + `<span class="pk-name">${esc(p.name)}${where ? `<small class="pk-where">${esc(p.job)}鍛冶・${esc(p.grp)}</small>` : ''}</span>`
+    + `<span class="pk-rates">${main}${ref}</span><span class="pk-lv">職人Lv${p.craft}</span></button>`;
+}
 function renderPicker(){
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const cur = PRESETS[G.preset];
+  // 名前で探す(裁縫と同じ)。作れるレベルの高い順
+  const q = document.getElementById('pkSearch').value.trim();
+  if(q){
+    const hit = PRESET_ORDER.filter(k => PRESETS[k].name.includes(q))
+      .sort((a, b) => (PRESETS[b].craft || 0) - (PRESETS[a].craft || 0)).slice(0, 80);
+    document.getElementById('pkCrumbs').innerHTML = `<span class="pk-crumb now">「${esc(q)}」の検索結果 ${hit.length}件</span>`;
+    document.getElementById('pkBody').innerHTML = `<div class="pk-list">${hit.map(k => itemBtn(k, true)).join('')}</div>`;
+    return;
+  }
   const crumbs = ['<button class="pk-crumb" data-nav="">職人</button>'];
   if(PICK.job) crumbs.push(`<button class="pk-crumb" data-nav="job">${esc(PICK.job)}鍛冶</button>`);
   if(PICK.grp) crumbs.push(`<span class="pk-crumb now">${esc(PICK.grp)}</span>`);
@@ -1308,15 +1455,7 @@ function renderPicker(){
     h += '</div>';
   }else{
     const ks = PICK_TREE.get(PICK.job).get(PICK.grp);
-    h = '<div class="pk-list">';
-    for(const k of ks){
-      const p = PRESETS[k];
-      const main = typeof p.rate === 'number' ? `<span class="pk-rate">約${p.rate}%</span>` : '<span class="pk-rate pending">検証中</span>';
-      const ref = typeof p.greedy === 'number' ? `<span class="pk-ref">簡易 ${Math.round(p.greedy / 5) * 5}%</span>` : '';
-      h += `<button class="pk-item${k === G.preset ? ' cur' : ''}" data-key="${esc(k)}">`
-         + `<span class="pk-name">${esc(p.name)}</span><span class="pk-rates">${main}${ref}</span><span class="pk-lv">Lv${p.craft}</span></button>`;
-    }
-    h += '</div>';
+    h = '<div class="pk-list">' + ks.map(k => itemBtn(k, false)).join('') + '</div>';
     // 見方は1行にまとめる(「検証中」はそのままで分かるので説明しない)
     const notes = [];
     if(ks.some(k => typeof PRESETS[k].rate === 'number')) notes.push('約◯%=大成功率の目安');
@@ -1332,17 +1471,16 @@ document.getElementById('pickModal').addEventListener('click', e => {
   if('nav' in d){ PICK = { job: d.nav === 'job' ? PICK.job : null, grp: null }; renderPicker(); }
   else if('job' in d){ PICK = { job: d.job, grp: null }; renderPicker(); }
   else if('grp' in d){ PICK.grp = d.grp; renderPicker(); }
-  else if('key' in d){
-    closePicker();
-    if(d.key !== G.preset) onPresetChange(d.key);   // 今と同じ商材を選んだ時は何もしない
-  }
+  else if('key' in d) pickItem(d.key);             // 今と同じ商材を選んだ時は何もしない(pickItem)
 });
-['s-level','s-hammer','s-star','s-kotsu','s-trait'].forEach(id=>{
-  document.getElementById(id).addEventListener('change', applySettings);
-});
+document.getElementById('s-kotsu').addEventListener('change', e => onKotsuChange(e.target.value));
+document.getElementById('s-trait').addEventListener('change', e => onTraitChange(e.target.value));
 
-if(!load()) resetAll();
+const LOADED = load();
+save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページが品の名前を出せるように)
 GameLog.restore();
+// 盤が読めないのに打ちかけの記録が残っていたら、その記録は結果「不明」で閉じる(次の対局の記録に混ぜない)
+if(!LOADED && GameLog.active()) GameLog.finish('不明');
 
 /* ====== 結果の選択(記録用) ====== */
 let OUTCOME_NEXT = null;
@@ -1350,6 +1488,7 @@ let OUTCOME_NEXT = null;
 // (チャージが来た時のほか、ゲームで使ったのにアプリで「使った」を押さなかった時や、押し間違えた時のため)。
 // 状態の名前と hsKey は、画面の表示(renderHeader)より前に置いてある
 function openHS(){
+  if(!G.preset || !hsOpen()) return;        // 欄は出ていない(商材を選ぶ前・覚える前のレベル)
   const k = hsKey();
   document.querySelectorAll('#hsModal .hs-opt').forEach(b => b.classList.toggle('cur', b.dataset.hs === k));
   document.getElementById('hsModal').classList.add('show');
@@ -1366,7 +1505,15 @@ function setHS(k){
   // 計算中なら、その計算が終わった所で計算し直す(doCalc の CALC_AGAIN)
   if(!G.pending.length) doCalc();
 }
-function askOutcome(next){ OUTCOME_NEXT = next; document.getElementById('outcomeModal').classList.add('show'); }
+// mode: 'finish' = 仕上げた(結果だけ) / 'reset' = 打ち始めた後に最初から・商材の切り替え(途中でやめた も選べる)。裁縫と同じ作り
+function askOutcome(next, mode){
+  OUTCOME_NEXT = next;
+  const fin = mode === 'finish';
+  document.getElementById('outcomeTitle').textContent = fin ? '仕上がりを選んでください' : '今回の結果を選んでください';
+  document.getElementById('outcomeRow').innerHTML = ['大成功', '成功', '失敗'].concat(fin ? [] : ['途中でやめた'])
+    .map(o => `<button class="cand" onclick="chooseOutcome('${o}')">${o}</button>`).join('');
+  document.getElementById('outcomeModal').classList.add('show');
+}
 function closeOutcome(){ OUTCOME_NEXT = null; document.getElementById('outcomeModal').classList.remove('show'); }
 function chooseOutcome(o){
   const next = OUTCOME_NEXT; closeOutcome();
@@ -1374,6 +1521,8 @@ function chooseOutcome(o){
   if(next) next();
 }
 renderAll();
+// 商材を選ぶまでは、選ぶ画面を開いて出す(裁縫と同じ)
+if(!G.preset) openPicker();
 
 // 設定欄の一番下に、届いている版を出す。画面(ui.js)と見た目(style.css)の版が違えば、
 // ブラウザが古いファイルを使っているので、その旨を出す。

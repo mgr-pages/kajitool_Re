@@ -101,8 +101,6 @@ html.pg-sew{ --bg:#efe7d9; --bg2:#f8f3e8; --panel:#fcf8ef; --line:#c3b394; --sun
 .oth-grid button.void{visibility:hidden;}
 
 /* レシピの選択 */
-.pk-search{width:100%; margin:0 0 10px; padding:9px 11px; border-radius:8px; border:1px solid var(--line);
-  background:var(--bg); font-size:15px; color:var(--text); font-family:inherit;}
 .pk-list{display:grid; gap:6px;}
 .pk-item{display:flex; align-items:center; gap:8px; text-align:left; background:var(--panel); border:1px solid var(--line);
   border-radius:8px; padding:9px 10px; font-size:14px; font-weight:700; color:var(--text); font-family:inherit;}
