@@ -68,7 +68,7 @@ const GearSheet = (function(){
     $('gearStarH').textContent = opt.toolLabel + 'の★';
     $('gearLv').value = opt.level ? String(opt.level) : '';
     $('gearTool').innerHTML = TOOLS.map(([id, nm]) => `<button type="button" class="cand" data-tool="${id}">${nm}</button>`).join('');
-    $('gearStar').innerHTML = [0, 1, 2, 3].map(s => `<button type="button" class="cand" data-star="${s}">★${s}</button>`).join('');
+    $('gearStar').innerHTML = [0, 1, 2, 3].map(s => `<button type="button" class="cand" data-star="${s}" aria-label="星 ${s}">${s}</button>`).join('');
     $('gearOk').textContent = opt.okLabel;
     sync();
     $('gearModal').classList.add('show');

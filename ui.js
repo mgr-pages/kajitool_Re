@@ -139,19 +139,19 @@ function markersFor(m, skill, massIdx){
 
 function traitNote(){
   if(G.trait === 'shuchu') return `<div class="mk-note">
-      <div><b class="mk-boost">★ 会心率+400%</b> 温度が200の倍数(400の倍数を除く)。
+      <div><b class="mk-boost">会心率+400%</b> 温度が200の倍数(400の倍数を除く)。
            会心率が5倍になる代わりに消費集中力が1.5倍。狙い打ちを撃つ好機。</div>
-      <div><b class="mk-half">◆ 消費半減</b> 温度が400の倍数。
+      <div><b class="mk-half">消費半減</b> 温度が400の倍数。
            消費集中力が半分になる。超4連打ちなど重い技を撃つ好機。</div></div>`;
   if(G.trait === 'tataki') return `<div class="mk-note">
-      <div><b class="mk-boost">◎ 威力2倍</b> 温度が400の倍数。
+      <div><b class="mk-boost">威力2倍</b> 温度が400の倍数。
            前進量が倍になる。超4連打ちなど多マス技を乗せたい。</div>
       <div><b class="mk-weak">▽ 威力1/2</b> 温度が200の倍数(400の倍数を除く)。
            前進量が半分。仕上げの微調整には使えるが、大きく進めたい時は避ける。</div></div>`;
   if(G.trait === 'modori'){
     const r = modoriRange();
     return `<div class="mk-note">
-      <div><b class="mk-weak">↩ 戻り</b> 温度が200の倍数になると、1マスの値が${r.min}〜${r.max}減る。
+      <div><b class="mk-weak">戻り</b> 温度が200の倍数になると、1マスの値が${r.min}〜${r.max}減る。
            ゾーンを超えたマスがあれば上限から一番離れたマス、無ければ値のある未到達のマスのうちゾーンに一番近いマスが対象。
            超過しても取り戻せる。値が0のマスは減らないので、全マス0の間(始まりの火力上げなど)は起きない。</div></div>`;
   }
@@ -225,7 +225,7 @@ function renderBoard(){
     }
     html += '</div>';
   }
-  el.innerHTML = html;
+  paintCraftBoard(el, html);
 }
 
 function buildBar(mk, flip){
@@ -342,7 +342,7 @@ function modoriLine(){
   const t = modoriHint();
   if(!t) return '';
   const names = [...t].sort((a,b)=>a-b).map(i => 'マス' + (i+1));
-  return `<div class="rec-sub mdr-line">↩ このあと戻り: ${names.length ? names.join('か') + 'が減る見込み' : '減るマスなし'}</div>`;
+  return `<div class="rec-sub mdr-line">このあと戻り: ${names.length ? names.join('か') + 'が減る見込み' : '減るマスなし'}</div>`;
 }
 // 全マスがゾーンに入った後のやり直し(endRedo)。やめた場合と比べた大成功の見込みを添える
 function redoLine(r){
@@ -391,16 +391,18 @@ function renderRec(){
   const tgt = r.sk.hs ? '必殺: 次に叩く技は当たったマスがすべて会心'
             : r.sk.random ? `マス${r.tg.map(i=>i+1).join('・')}のどこかにランダムで4回`
             : r.tg.length ? r.tg.map(i=>'マス'+(i+1)).join('・') : '';
-  const sub = x => [tgt, x].filter(Boolean).join(' / ');
+  const sub = (cost, detail = '') =>
+    `<div class="rec-stats"><span>消費 <b>${cost}</b></span>${tgt ? `<span>${tgt}</span>` : ''}</div>`
+    + (detail ? `<div class="rec-sub">${detail}</div>` : '');
   const cr = r.sk.key ? computeCritRate(r.sk,G.level,G.hammerId,G.star,G.trait,G.temp) : 0;
   // 点灯マスを含む手は、そのマスだけ会心率が違う。1つの数字に丸めると誤解を招くので分けて出す
-  let critTxt = r.sk.key ? (G.hs === 2 ? ' / 必ず会心(必殺)' : ' / 会心'+(cr*100).toFixed(0)+'%') : '';
+  let critTxt = r.sk.key ? (G.hs === 2 ? '必ず会心(必殺)' : '会心'+(cr*100).toFixed(0)+'%') : '';
   if(r.sk.key && G.trait === 'kaishin' && litMassIndex !== null && r.tg.includes(litMassIndex)){
     const crL = critForMass(r.sk, cfgOf(), G.temp, litMassIndex);
     const others = r.tg.filter(i => i !== litMassIndex);
     critTxt = others.length
-      ? ` / 会心${(cr*100).toFixed(0)}%(点灯マス${litMassIndex+1}は${(crL*100).toFixed(0)}%・威力2倍)`
-      : ` / 会心${(crL*100).toFixed(0)}%(点灯・威力2倍)`;
+      ? `会心${(cr*100).toFixed(0)}%(点灯マス${litMassIndex+1}は${(crL*100).toFixed(0)}%・威力2倍)`
+      : `会心${(crL*100).toFixed(0)}%(点灯・威力2倍)`;
   }
   // この手を打った後に残る集中力と温度も出す。
   // 仕上げに何発残せるかの判断に直結するため。
@@ -411,8 +413,8 @@ function renderRec(){
     const warnN = leftN < 40 ? ' style="color:var(--ember)"' : '';
     el.innerHTML = `<div class="rec-main">
       <div class="rec-skill">${r.sk.name} ×${n}</div>
-      <div class="rec-sub">${sub(`消費${cost}(${steps.map(x => x.cost).join('・')})`)}</div>
-      <div class="rec-sub">実行後 → <b${warnN}>集中力 ${leftN}</b> / ${steps[n-1].tempAfter}℃</div>
+      ${sub(`${cost} <small>(${steps.map(x => x.cost).join('・')})</small>`)}
+      <div class="rec-after"><span>実行後</span><span>集中力 <b${warnN}>${leftN}</b></span><span>温度 <b>${steps[n-1].tempAfter}℃</b></span></div>
     </div>`;
     return;
   }
@@ -420,8 +422,8 @@ function renderRec(){
   const warn = leftF < 40 ? ' style="color:var(--ember)"' : '';
   el.innerHTML = `<div class="rec-main">
       <div class="rec-skill">${r.sk.name}</div>
-      <div class="rec-sub">${sub(`消費${r.c}${critTxt}`)}</div>
-      <div class="rec-sub">実行後 → <b${warn}>集中力 ${leftF}</b> / ${r.nt}℃</div>${modoriLine()}${redoLine(r)}
+      ${sub(r.c, critTxt)}
+      <div class="rec-after"><span>実行後</span><span>集中力 <b${warn}>${leftF}</b></span><span>温度 <b>${r.nt}℃</b></span></div>${modoriLine()}${redoLine(r)}
     </div>`;
   // 1手ずつ進める時は下の主ボタン(打った)、まとめて打った時は手順の「ここまで打った」を使う。
 }
@@ -474,7 +476,7 @@ function renderDetail(){
     h += '<div class="plist-body">' + G.plan.map((st,i)=>{
       f -= st.cost;
       const mark = (st.mk ? ` <b class="mk-${st.mk.k}">${st.mk.l}</b>` : '')
-                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">↩ このあと戻り</b>' : '');
+                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">このあと戻り</b>' : '');
       const cls  = (st.mk ? ' on-'+st.mk.k : '') + (i===0?' first':'');
       const tg   = st.name === 'みだれ打ち' ? 'ランダムで4回'
                  : st.tg.length ? st.tg.map(x=>'マス'+(x+1)).join('・') : '';
@@ -849,6 +851,7 @@ function candidateValues(idx){
   }
   return { groups, name: ob.name, modori: !!ob.modori };
 }
+// 候補を選んだとき。会心の有無まで受け取って理想値の分布を更新する
 // red: 戻りで減った後の値を選んだ(減る前の値は範囲内のどれか)
 function pickValue(idx, val, wasCrit, red){
   if(!Number.isFinite(val)) return;      // 想定外の値では状態を壊さない
@@ -864,7 +867,7 @@ function pickValue(idx, val, wasCrit, red){
   GameLog.ev('val', Object.assign({ mass: idx + 1, before: G.masses[idx].current, val, crit: !!wasCrit, red: !!red }, hit));
   // 打っていないマスの戻りは理想値と無関係なので、推定は更新しない
   if(ob && ob.rolls && !ob.modoriOnly) updatePost(idx, ob.before, ob.rolls, ob.cr, val, wasCrit, red ? ob.range : undefined);
-  glintCell('board', idx, Math.round(G.masses[idx].current), Math.round(val));
+  glintCell('board', idx, G.masses[idx].current, val);
   G.masses[idx].current = val;
   if(G.obs) G.obs[idx] = null;
   G.pending = G.pending.filter(i => i !== idx);
@@ -1013,7 +1016,7 @@ function commit(){
   let lastInput = false;                     // この入力で入力待ちが全て埋まったか
   let wasPendingMass = false;                // 入力待ちのマスを入れたか(続けて次を開くため)
   if(padTarget==='mass'){
-    glintCell('board', padIdx, Math.round(G.masses[padIdx].current), Math.round(v));
+    glintCell('board', padIdx, G.masses[padIdx].current, v);
     G.masses[padIdx].current = v;
     // 手入力は会心の有無が分からないので理想値の絞り込みには使わないが、
     // 打撃の記録(打つ前の値とロール候補)はここで使い終わったので必ず消す。
@@ -1424,7 +1427,7 @@ function renderPicker(){
   const crumbs = ['<button class="pk-crumb" data-nav="">職人</button>'];
   if(PICK.job) crumbs.push(`<button class="pk-crumb" data-nav="job">${esc(PICK.job)}鍛冶</button>`);
   if(PICK.grp) crumbs.push(`<span class="pk-crumb now">${esc(PICK.grp)}</span>`);
-  document.getElementById('pkCrumbs').innerHTML = crumbs.join('<span class="pk-sep">▶</span>');
+  document.getElementById('pkCrumbs').innerHTML = crumbs.join('<span class="pk-sep" aria-hidden="true"></span>');
   let h = '';
   if(!PICK.job){
     h = '<div class="pk-grid jobs">';
@@ -1498,7 +1501,7 @@ function setHS(k){
 function askOutcome(next, mode){
   OUTCOME_NEXT = next;
   const fin = mode === 'finish';
-  document.getElementById('outcomeTitle').textContent = fin ? '仕上がりを選んでください' : '今回の結果を選んでください';
+  document.getElementById('outcomeTitle').textContent = fin ? '仕上がり' : '今回の結果';
   document.getElementById('outcomeRow').innerHTML = ['大成功', '成功', '失敗'].concat(fin ? [] : ['途中でやめた'])
     .map(o => `<button class="cand" onclick="chooseOutcome('${o}')">${o}</button>`).join('');
   document.getElementById('outcomeModal').classList.add('show');

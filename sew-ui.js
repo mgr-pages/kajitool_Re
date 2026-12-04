@@ -557,7 +557,7 @@ function openOther(){
   OTHER = null;
   const g = S.g;
   const list = SEW.SKILLS.filter(sk => sk.lv <= S.level && (sk.kind !== 'muga' || (g.hsCharged && !g.hsUsed)));
-  document.getElementById('otherTitle').textContent = '使った特技を選んでください';
+  document.getElementById('otherTitle').textContent = '使った特技';
   document.getElementById('otherBody').innerHTML = '<div class="oth-list">'
     + list.map(sk => { const c = SEW.costOf(g, sk); return `<button onclick="pickOther('${sk.id}')"${c > g.focus ? ' disabled' : ''}>${sk.name}<small>消費 ${c}</small></button>`; }).join('')
     + `<button onclick="pickOther('finish')">しあげる<small>ここで終える</small></button></div>`;
@@ -617,7 +617,7 @@ function predictedOutcome(){ return S.g ? SEW.judge(S.g).star : null; }
 const OUTCOMES = [[3, '大成功(★3)'], [2, '★2'], [1, '★1'], [0, '★0'], [-1, '失敗']];
 function askOutcome(next, pred){
   OUTCOME_NEXT = next;
-  document.getElementById('outcomeTitle').textContent = pred === undefined ? '今回の結果を選んでください' : '仕上がりを選んでください';
+  document.getElementById('outcomeTitle').textContent = pred === undefined ? '今回の結果' : '仕上がり';
   document.getElementById('outcomeRow').innerHTML = OUTCOMES.map(([s, l]) =>
       `<button class="cand${pred === s ? ' cur' : ''}" onclick="chooseOutcome('${l}')">${l}</button>`).join('')
     + (pred === undefined ? `<button class="cand" onclick="chooseOutcome('途中でやめた')">途中でやめた</button>` : '');
@@ -678,8 +678,8 @@ function renderPicker(){
     return;
   }
   const cr = [`<button class="pk-crumb${PICK.cat ? '' : ' now'}" onclick="PICK={cat:null,band:null};renderPicker()">部位</button>`];
-  if(PICK.cat) cr.push('<span class="pk-sep">▶</span>', `<button class="pk-crumb${PICK.band ? '' : ' now'}" onclick="PICK.band=null;renderPicker()">${CAT_JA[PICK.cat]}</button>`);
-  if(PICK.band) cr.push('<span class="pk-sep">▶</span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
+  if(PICK.cat) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<button class="pk-crumb${PICK.band ? '' : ' now'}" onclick="PICK.band=null;renderPicker()">${CAT_JA[PICK.cat]}</button>`);
+  if(PICK.band) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
   crumbs.innerHTML = cr.join('');
   if(!PICK.cat){
     body.innerHTML = '<div class="pk-grid categories">' + CAT_ORDER.map(c => {
@@ -807,7 +807,7 @@ function setHS(k){
 function renderBoard(){
   const el = document.getElementById('sboard');
   const g = S.g;
-  if(!g){ el.innerHTML = ''; document.getElementById('ssum').innerHTML = ''; document.getElementById('cycle').innerHTML = ''; return; }
+  if(!g){ paintCraftBoard(el, ''); document.getElementById('ssum').innerHTML = ''; document.getElementById('cycle').innerHTML = ''; return; }
   el.style.gridTemplateColumns = `repeat(${g.cols}, minmax(0,1fr))`;
   // 手を使った直後に戻ったマスを選ぶ間は、使った手の印(縫うマス・「ここ」・「入力」の札)を出さない(押すのは戻ったマスなので)
   const rgWait = regenWait();
@@ -849,7 +849,7 @@ function renderBoard(){
     h += `<button class="${cls}" data-cell-index="${i}" onclick="tapCell(${i})"${off ? ' disabled' : ''}><span class="no">${i + 1}${pend.has(i) ? '<span class="in">入力</span>' : ''}</span><span class="rem">${prog(i, v)}</span><span class="goal">/${g.base[i]}</span>`
        + `${tags ? `<span class="tags">${tags}</span>` : ''}</button>`;
   }
-  el.innerHTML = h;
+  paintCraftBoard(el, h);
   const j = SEW.judge(g), T = ((g.oldLimit && SEW.EVAL_OLD[g.n]) || SEW.EVAL[g.n]).star3;
   const yel = g.base.filter((b, i) => Math.abs(b - g.cum[i]) <= SEW.P.yellow).length;
   // 誤差の合計は、全マスが黄色になった時だけ出す(★3 は全マス黄色の時だけなので、それまでは出しても使わない)
@@ -946,9 +946,10 @@ function renderRec(){
   // 理由は、読んで分かるもの(★3の範囲・集中力切れ・この後ずっと会心率2倍 など)だけを出す。
   // 数字の入った理由(精神統一の「固定の得 1.2」「削りが残り 85」)は推奨手の中の値で、見ても使えないので出さない
   const why = m.why && !/\d/.test(m.why) ? m.why : '';
-  const sub = m.finish ? why : `消費 ${cost}` + (why ? `・${why}` : '');
+  const stats = m.finish ? '' : `<div class="rec-stats"><span>消費 <b>${cost}</b></span></div>
+      <div class="rec-after"><span>実行後</span><span>集中力 <b>${g.focus - cost}</b></span></div>`;
   const p = Number.isFinite(m.pStar3) ? `<div class="rec-p">★3 の見込み ${Math.round(m.pStar3 * 100)}%</div>` : '';
-  el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(m)}</div><div class="rec-sub">${sub}</div>${p}</div>`;
+  el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(m)}</div>${stats}${why ? `<div class="rec-sub">${why}</div>` : ''}${p}</div>`;
 }
 function renderInput(){
   const el = document.getElementById('inputPanel');
@@ -1021,6 +1022,7 @@ function syncPrimary(){
     else { label = '推奨手を計算'; run = calcRec; }
   }
   btn.disabled = !run;
+  btn.classList.toggle('done-step', S.phase === 'move' && !!S.rec && !S.rec.finish);
   btn.innerHTML = `<span class="btn-main">${label}</span>` + (sub ? `<span class="btn-sub">${sub}</span>` : '');
   btn._run = run;
 }

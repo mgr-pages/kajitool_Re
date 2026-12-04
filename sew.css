@@ -1,37 +1,35 @@
 /* =====================================================================
    裁縫の画面(sew.html)だけの見た目。共通の部品(ヘッダー・札・テンキー・折りたたみ)は style.css。
    ===================================================================== */
-/* 裁縫の地には布の色を添える */
-html.pg-sew{--bg:#ede7f2;}
-html.pg-sew:root{--workshop-wash:rgba(237,231,242,.94);}
-.stat.pw .val{white-space:nowrap;}
-
 /* ===== 盤 ===== */
 .sboard{display:grid; gap:8px; margin:4px auto 0; max-width:420px; padding:0 6px;}
-.scell{position:relative; border:2px solid var(--line); border-radius:var(--corner); min-height:84px;
-  background:var(--panel);
-  box-shadow:var(--raise);
+.scell{position:relative; border:2px solid #aa91b6; border-radius:12px; min-height:84px;
+  background:linear-gradient(145deg,#fff9ed,#e7d8ec);
+  box-shadow:0 3px 0 #2e2339;
   display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 4px;
   cursor:pointer; color:var(--text); font:inherit; -webkit-appearance:none; appearance:none;}
+.scell:not(.void) .rem::before{
+  content:''; position:absolute; inset:4px; border:1px dashed #73587a70; border-radius:8px; pointer-events:none;
+}
 .scell:active{filter:brightness(.97);}
 .scell.void{visibility:hidden; pointer-events:none;}
 .scell .no{position:absolute; top:5px; left:7px; font-size:11px; color:var(--dim); font-weight:700;}
 .scell .rem{font-size:34px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums;}
 .scell .goal{font-size:11px; font-weight:700; color:var(--dim); font-variant-numeric:tabular-nums; margin-top:2px;}
 /* 色はゲームのゲージに合わせる: 黄色 = 基準値の±4以内、赤 = 5以上縫いすぎ */
-.scell.yellow{background:#faf0c8; border-color:#d6b84a;
+.scell.yellow{background:linear-gradient(145deg,#fff9de,#f5d687); border-color:#b39031;
   --cell-seal-color:var(--gold);
   --cell-seal-star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23795800' d='m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z'/%3E%3C/svg%3E");}
 .scell.yellow .rem{color:#7a5a00;}
-.scell.red{background:#fae9e7; border-color:#d38a80;}
+.scell.red{background:linear-gradient(145deg,#fff1e2,#f4b9ac); border-color:#a93443;}
 .scell.red .rem{color:var(--red);}
 /* 推奨手が当たるマス。選ぶマス(起点)は濃く、ほかに当たるマスは薄く */
-.scell.tg{box-shadow:0 0 0 1px var(--ember);}
-.scell.anchor{box-shadow:0 0 0 2px var(--ember);}
+.scell.tg{box-shadow:0 0 0 1px #edbe77, 0 3px 0 #2e2339;}
+.scell.anchor{box-shadow:0 0 0 2px #ffd58b, 0 3px 0 #2e2339;}
 .scell.anchor::after{content:'ここ'; position:absolute; top:-9px; right:4px; background:var(--ember); color:#fff;
   font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:10px;}
 /* 入力は橙の札、選べるマスは橙の枠で示す */
-.scell.pend{border-color:var(--ember); box-shadow:inset 0 0 0 1px var(--ember);}
+.scell.pend{border-color:#a56035; box-shadow:inset 0 0 0 1px #a56035, 0 3px 0 #2e2339;}
 .scell .no .in{margin-left:5px; background:var(--ember); color:#fff; font-size:10px; padding:1px 6px; border-radius:8px; vertical-align:1px;}
 .scell.pick{outline:2px solid var(--acc); outline-offset:-2px;}
 .scell.dis{opacity:.35; cursor:default;}
@@ -47,27 +45,45 @@ html.pg-sew:root{--workshop-wash:rgba(237,231,242,.94);}
 .scell .tag.regen{background:#d6ecdc; color:var(--green);}
 
 /* 誤差の合計(全マスが黄色の時だけ出す) */
-.ssum{text-align:center; font-size:13px; color:var(--dim); margin:10px 0 4px;}
+.ssum{text-align:center; font-size:13px; color:var(--dim); margin:9px auto 3px;
+  max-width:420px; border-radius:8px; padding:4px; background:var(--paper);}
 .ssum:empty{display:none;}
 .ssum b{font-size:16px; color:var(--text); font-variant-numeric:tabular-nums;}
 .ssum .ssub{display:inline-block; margin-left:8px; font-size:11.5px;}
 .ssum .ok{color:var(--green);}
 .ssum .ng{color:var(--ember);}
 
-/* 何ターン目かと、ぬいパワーの順番 */
-/* 順番は最長10個。幅390pxで「◯ターン目」と1行に収まる大きさにする */
-.cyc{display:flex; flex-wrap:wrap; justify-content:center; gap:3px; margin:10px auto 8px; max-width:420px; padding:0 6px;}
-.cyc-t{font-size:11.5px; font-weight:700; color:var(--dim); align-self:center; margin-right:4px; white-space:nowrap;}
-.cyc button{min-width:28px; padding:4px 4px; border-radius:8px; border:1px solid var(--line); background:var(--panel);
-  font-size:12px; font-weight:700; color:var(--dim); font-family:inherit;}
-.cyc button.q{color:var(--gold);}
-.cyc button.now, .cyc button.now.q{background:var(--sew); border-color:var(--sew); color:#fff;}
-@media (max-width:389px){
-  .cyc-t{flex-basis:100%; text-align:center; margin-right:0;}
-  .cyc button{min-width:0; flex:0 1 28px; padding-inline:0;}
+/* ボタンは糸巻きの形。現在地の糸だけ色を変える。 */
+.cyc{
+  display:flex; flex-wrap:wrap; justify-content:center; gap:4px;
+  margin:7px auto 0; max-width:540px; padding:5px; border:1px solid var(--bench-edge);
+  border-radius:12px; background:#332744;
+}
+.cyc:empty{display:none;}
+.cyc-t{flex-basis:100%; text-align:center; font-size:12px; font-weight:700; color:#f8e5fb;}
+.cyc button{
+  width:44px; min-height:44px; padding:3px 0; border:1px solid #baa0c4; border-radius:8px;
+  background:linear-gradient(#f8edf2 13%,#dcc8e8 13% 87%,#f8edf2 87%);
+  font-size:14px; font-weight:800; color:#48335a;
+}
+.cyc button.q{color:#715013;}
+.cyc button:disabled{opacity:.58;}
+.cyc button.now,.cyc button.now.q{
+  background:linear-gradient(#f5dfad 13%,#775291 13% 87%,#f5dfad 87%);
+  border-color:#ffe3a2; color:white;
+}
+.cyc button.now:disabled{opacity:.85;}
+
+@media (max-width:460px){
+  .cyc:has(button:nth-of-type(7)){
+    display:grid; grid-template-columns:repeat(5,44px); justify-content:center;
+  }
+  .cyc-t{grid-column:1 / -1;}
 }
 
-.rec .rec-skill .tgt{font-size:13px; color:var(--dim); font-weight:700; margin-left:6px;}
+.rec .rec-skill .tgt{display:inline-block; font-size:12px; color:#4c3562; font-weight:700;
+  margin-left:5px; padding:3px 6px; background:#eddcf0; border-radius:5px;
+}
 .rec .rec-p{font-size:12px; color:var(--green); font-weight:700;}
 .inp{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 10px; margin-bottom:8px;}
 .inp .d{font-size:12.5px; color:var(--text); margin-bottom:6px;}
@@ -104,5 +120,4 @@ html.pg-sew:root{--workshop-wash:rgba(237,231,242,.94);}
   .sboard{max-width:520px; gap:12px;}
   .scell{min-height:120px;}
   .scell .rem{font-size:46px;}
-  .cyc{max-width:520px;}
 }
