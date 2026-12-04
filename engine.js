@@ -14,7 +14,6 @@ const G = {
   rec: null, plan: [], barSkill:'tataku', preset:'kagayaki',
   // 実行済み反映で「数値の手入力待ち」になっているマス番号
   pending: [], undoSnap: null, showRange: true, hist: [], posts: null, obs: null,
-  fx: null   // 値が変わった直後のマスに一度だけ動きを付ける
 };
 // 素材ごとのプリセット。zones は各マスの成功ゾーン[下限,上限]、
 // trait はその素材が持つ地金特性(選択時に自動で切り替える)。
