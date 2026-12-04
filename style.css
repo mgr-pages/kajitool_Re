@@ -26,6 +26,7 @@ body{padding-bottom:calc(180px + env(safe-area-inset-bottom));}
 input,select,button{font-family:var(--font-ja); -webkit-appearance:none; appearance:none;}
 button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
 :where(a,button,input,select,summary):focus-visible{outline:2px solid var(--blue); outline-offset:2px;}
+:where(input,select,textarea):focus{outline:2px solid var(--gold); outline-offset:2px;}
 
 /* ===== ヘッダー ===== */
 .hdr{position:sticky; top:0; z-index:30; background:var(--bg2); border-bottom:1px solid var(--line);
@@ -195,7 +196,7 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
 .cell{min-height:44px; width:96px; flex:0 0 96px; background:var(--panel); border:2px solid var(--line);
   border-radius:var(--corner); box-shadow:var(--raise); overflow:hidden;}
 .cell.hi{border-color:var(--ember); box-shadow:0 0 0 2px rgba(181,72,15,.3);}
-.cell.done{border-color:var(--green); background:#edf5e9;}
+.cell.done{border-color:var(--green); background:#edf5e9; overflow:visible;}
 .cell.over{border-color:var(--red); background:#fae9e7;}
 .cell .cur{font-size:30px; font-weight:800; text-align:center; padding:5px 2px 3px;
   font-variant-numeric:tabular-nums; line-height:1;}
@@ -428,11 +429,15 @@ table.sk .cst{text-align:right; font-weight:700;}
 .cell .idx{ font-size:10px; color:var(--dim); text-align:center;
   padding:3px 0 0; letter-spacing:.04em; font-weight:700; }
 .cell.hi .idx{ color:var(--ember); }
-.cell.done .idx{ color:var(--green); }
+.cell.done .idx{ color:var(--green); padding-top:6px; }
+.cell.done{
+  --cell-seal-color:var(--green);
+  --cell-seal-star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23286246' d='m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z'/%3E%3C/svg%3E");
+}
 .cell.done::before,.scell.yellow::before{
-  content:''; position:absolute; top:22px; left:5px; width:11px; height:11px;
-  background:var(--green); pointer-events:none;
-  clip-path:polygon(50% 0,62% 36%,100% 38%,71% 61%,81% 100%,50% 77%,19% 100%,29% 61%,0 38%,38% 36%);
+  content:''; position:absolute; top:-10px; left:-9px; box-sizing:border-box; width:16px; height:16px;
+  border:1px solid var(--cell-seal-color); border-radius:50%; pointer-events:none;
+  background:var(--cell-seal-star) center / 11px 11px no-repeat var(--panel);
 }
 @media (min-width:760px){ .cell .idx{ font-size:13px; padding:6px 0 0; } }
 
@@ -519,8 +524,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 /* 紙の地はページと一緒に流す */
-:root{--css-ver:"a2c5311e";}
-html{background:url("bg-motif.svg?v=a2c5311e") 0 0 / 900px 900px repeat, var(--bg);}
+:root{--css-ver:"bff41a7b";}
+html{background:url("bg-motif.svg?v=bff41a7b") 0 0 / 900px 900px repeat, var(--bg);}
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
 .ver b{color:var(--red);}
@@ -689,8 +694,8 @@ html.pg-top{background:var(--bg);}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=a2c5311e") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=a2c5311e") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=bff41a7b") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=bff41a7b") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -711,7 +716,7 @@ html.pg-top{background:var(--bg);}
 
 /* ===== 裁縫の画面(sew.html)の地 ===== */
 /* 柄は裁縫用(bg-motif-sew.svg)。地の色などは sew.css の html.pg-sew */
-html.pg-sew{background:url("bg-motif-sew.svg?v=a2c5311e") 0 0 / 900px 900px repeat, var(--bg);}
+html.pg-sew{background:url("bg-motif-sew.svg?v=bff41a7b") 0 0 / 900px 900px repeat, var(--bg);}
 
 /* ===== 鍛冶・裁縫で同じ部品(docs/画面の決まり.md) ===== */
 /* 押しても何も起きない時は押せない見た目にする(最初から・設定の欄) */
