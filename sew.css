@@ -34,8 +34,10 @@ html.pg-sew{--bg:#ede7f2;}
 .scell.pick{outline:2px solid var(--acc); outline-offset:-2px;}
 .scell.dis{opacity:.35; cursor:default;}
 .scell:disabled{color:var(--text);}
-/* みだれぬいで値を入れ終えたマス */
-.scell.done .no::after{content:'✓'; margin-left:5px; color:var(--green); font-weight:800;}
+/* 黄色は到達、チェックはみだれぬいで入力済み。 */
+.scell.yellow::before{top:10px; left:auto; right:7px; background:var(--gold);}
+.scell.done .no::after{content:''; display:inline-block; width:4px; height:7px; margin-left:6px;
+  border:solid var(--green); border-width:0 2px 2px 0; transform:rotate(45deg);}
 .scell .tags{position:absolute; bottom:4px; right:6px; display:flex; gap:3px;}
 .scell .tag{font-size:10px; font-weight:800; padding:1px 5px; border-radius:8px;}
 .scell .tag.glow{background:#f7d24a; color:#5a4300;}

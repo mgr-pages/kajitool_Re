@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
   <!-- tools/make-bg-motif.py で作成。手で直さず、スクリプトを直して作り直すこと。
        背景に敷く柄: 鍛冶の道具とスライム。数字の読みやすさを損なわないよう、ごく薄くしてある。 -->
-  <g fill="none" stroke="#7a5c28" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".2">
+  <g fill="none" stroke="#7a5c28" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".12">
     <g transform="translate(310.5 214.9) rotate(-34.1) scale(1.01)" stroke-width="2.18"><path d="M-38 -10 H30 Q42 -10 46 -18 Q44 0 22 2 L14 16 H24 V24 H-24 V16 H-14 L-20 2 Q-38 0 -38 -10 Z"/>
       <path d="M-30 -4 H26"/></g>
     <g transform="translate(321.7 847.0) rotate(3.7) scale(1.17)" stroke-width="1.87"><path d="M-38 -10 H30 Q42 -10 46 -18 Q44 0 22 2 L14 16 H24 V24 H-24 V16 H-14 L-20 2 Q-38 0 -38 -10 Z"/>
