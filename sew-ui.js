@@ -761,7 +761,7 @@ function renderHeader(){
   // 「奇跡のさいほう針★3 / さいほう職人Lv80」(何の★か・何のレベルかを書く。鍛冶の「光のハンマー★3 / 武器鍛冶Lv80」と同じ形)
   const gear = S.gearSet ? `${needleName(S.needle)}★${S.star} / さいほう職人Lv${S.level}` : '';
   document.getElementById('v-gear').textContent = gear + (g && !S.kotsu ? ' / コツなし' : '');
-  document.getElementById('v-gear2').textContent = gear || '—';
+  renderGearButton(gear);
   // レシピを選ぶまでは、盤に関わる欄・ボタンは押せない見た目にする(押しても何も起きないため)
   document.getElementById('s-gear').disabled = !g;
   const ko = document.getElementById('s-kotsu');
