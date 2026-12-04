@@ -61,3 +61,20 @@ function clearPickerSearch(button){
   input.focus();
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
+
+// 設定ボタンの道具名と職人レベルは、それぞれ一行に収める。
+function renderGearButton(gear){
+  const label = document.getElementById('v-gear2');
+  const [tool, job] = (gear || '—').split(' / ');
+  if(!job){
+    label.textContent = tool;
+    return;
+  }
+  const toolPart = document.createElement('span');
+  toolPart.className = 'gear-part';
+  toolPart.textContent = tool + ' /';
+  const jobPart = document.createElement('span');
+  jobPart.className = 'gear-part';
+  jobPart.textContent = job;
+  label.replaceChildren(toolPart, ' ', jobPart);
+}

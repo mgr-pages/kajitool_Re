@@ -510,8 +510,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 :root{
-  --css-ver:"d46dd56d";
-  --workshop-art:url("woodland-workshops.webp?v=d46dd56d");
+  --css-ver:"d750e537";
+  --workshop-art:url("woodland-workshops.webp?v=d750e537");
 }
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
@@ -690,8 +690,8 @@ button:disabled{cursor:default; box-shadow:none;}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=d46dd56d") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=d46dd56d") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=d750e537") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=d750e537") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -724,10 +724,12 @@ button:disabled{cursor:default; box-shadow:none;}
 .set-row select:disabled, .set-row .set-btn:disabled{opacity:.45;}
 .set-row label{line-height:1.3;}
 /* 設定の「レベルとハンマー」「レベルとさいほう針」: 押すと初めて作る前と同じ画面(gear.js)を開く */
+.set-row:has(> .set-btn){flex-wrap:wrap;}
 .set-btn{flex:1; display:flex; align-items:center; gap:8px; text-align:left; background:var(--bg);
   border:1px solid var(--line); color:var(--text); padding:9px 10px; border-radius:var(--corner); font-size:15px;
-  font-weight:700; font-family:inherit; min-width:0;}
-.set-btn > span:first-child{min-width:0; overflow-wrap:anywhere;}
+  font-weight:700; font-family:inherit; min-width:min(100%, 240px); min-height:44px;}
+.set-btn > span:first-child{min-width:0;}
+.set-btn .gear-part{display:inline-block; white-space:nowrap;}
 .set-btn:active{background:var(--sunk);}
 /* レベルと道具の画面(gear.js) */
 .gear-pad{max-height:92vh; overflow-y:auto;}
@@ -771,9 +773,9 @@ html:is(.pg-kaji,.pg-sew){
   min-height:100%;
   background:radial-gradient(ellipse at 50% 18%, #536b53, var(--room) 62%, var(--deep));
 }
-html.pg-kaji{--room-art:url("workshop-forge.webp?v=d46dd56d");}
+html.pg-kaji{--room-art:url("workshop-forge.webp?v=d750e537");}
 html.pg-sew{
-  --room-art:url("workshop-sewing.webp?v=d46dd56d");
+  --room-art:url("workshop-sewing.webp?v=d750e537");
   --bench:#4a385a; --bench-edge:#b39ac7; --plate:#ddc7e6;
 }
 :is(.pg-kaji,.pg-sew) .hdr{
@@ -823,13 +825,14 @@ html.pg-sew{
 .hdr .badges .rate{color:#c8f1d9;}
 
 .workbench{
+  --room-art-height:90px;
   position:relative; isolation:isolate; margin:8px 8px 10px; padding:52px 7px 8px;
   background:var(--bench);
   border:2px solid var(--bench-edge); border-radius:26px 26px 16px 16px;
   box-shadow:0 4px 0 #202721, 0 12px 24px #1724217a, inset 0 0 0 2px #27222977;
 }
 .workbench::before{
-  content:''; position:absolute; z-index:-1; inset:0 0 auto; height:90px; pointer-events:none;
+  content:''; position:absolute; z-index:-1; inset:0 0 auto; height:var(--room-art-height); pointer-events:none;
   border-radius:24px 24px 0 0;
   background:linear-gradient(transparent 65%,var(--bench)),var(--room-art) center 41% / cover;
 }
@@ -838,6 +841,8 @@ html.pg-sew{
   box-shadow:inset 0 0 0 2px #291c2666, 0 4px 8px #1c171e75;
   border-radius:15px; padding:7px;
 }
+.workbench:has(> :is(#board,#sboard):empty){min-height:calc(var(--room-art-height) + 4px);}
+.workbench > :is(#board,#sboard):empty{display:none;}
 #board .brow:last-child{margin-bottom:0;}
 #board .cell{
   background:linear-gradient(155deg,#fff5da,#efd1a8);
@@ -966,8 +971,7 @@ html.pg-sew{
   .foot .sub-btn{padding-inline:7px;}
 }
 @media (min-width:760px){
-  .workbench{margin:0; padding:108px 10px 10px;}
-  .workbench::before{height:146px;}
+  .workbench{--room-art-height:146px; margin:0; padding:108px 10px 10px;}
   #board .cell{width:clamp(90px,12vw,168px);}
   #board .bar{height:23px;}
   .foot{border-radius:22px;}

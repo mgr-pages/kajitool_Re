@@ -139,12 +139,12 @@ function markersFor(m, skill, massIdx){
 
 function traitNote(){
   if(G.trait === 'shuchu') return `<div class="mk-note">
-      <div><b class="mk-boost">会心率+400%</b> 温度が200の倍数(400の倍数を除く)。
+      <div><b class="mk-boost">★ 会心率+400%</b> 温度が200の倍数(400の倍数を除く)。
            会心率が5倍になる代わりに消費集中力が1.5倍。狙い打ちを撃つ好機。</div>
-      <div><b class="mk-half">消費半減</b> 温度が400の倍数。
+      <div><b class="mk-half">◆ 消費半減</b> 温度が400の倍数。
            消費集中力が半分になる。超4連打ちなど重い技を撃つ好機。</div></div>`;
   if(G.trait === 'tataki') return `<div class="mk-note">
-      <div><b class="mk-boost">威力2倍</b> 温度が400の倍数。
+      <div><b class="mk-boost">◎ 威力2倍</b> 温度が400の倍数。
            前進量が倍になる。超4連打ちなど多マス技を乗せたい。</div>
       <div><b class="mk-weak">▽ 威力1/2</b> 温度が200の倍数(400の倍数を除く)。
            前進量が半分。仕上げの微調整には使えるが、大きく進めたい時は避ける。</div></div>`;
@@ -280,7 +280,7 @@ function renderHeader(){
   const gear = !G.gearSet ? '' : (hm ? hm.name : G.hammerId) + '★' + G.star
              + (has ? ' / ' + JOB_LABEL[jobOf(G.preset)] + 'Lv' + G.level : '');
   document.getElementById('v-gear').textContent = gear + (has && G.kotsu === false ? ' / コツなし' : '');
-  document.getElementById('v-gear2').textContent = gear || '—';
+  renderGearButton(gear);
   // 商材を選ぶまでは、盤に関わる欄・ボタンは押せない見た目にする(押しても何も起きないため)
   document.getElementById('s-gear').disabled = !has;
   const ko = document.getElementById('s-kotsu');
