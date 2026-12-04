@@ -1888,7 +1888,6 @@ function massError(current, ideal, zoneLow, zoneHigh){
    両方       cap adv land heat ov pr tmax te center far mpm slack effK slackMax
               rush wideAim pairSnipe
    樹液のみ    save(39.7%) turn(8.4%) boostPlan(3.6%) saveCap boostAim boostRes
-   adaptiveOpening : 1600℃の最初の打撃を盤面に合わせる(商材別。既定では使わない)。
    いとのみ    opening(51.0%) center(16.4%) tatakiFit(5.1%) x2turn aimNow aimRes
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
@@ -3199,7 +3198,10 @@ function unlitFinishCost(ms, x, t, cfg){
   return cost;
 }
 
-// いとの定跡で最初に熱風を当てる位置を、盤面と残り距離から決める。
+// たたき変化の開幕の定跡(tatakiOpening)で、1600℃(倍加)の最初の一打を、マス0への熱風おろしの代わりに盤面から選ぶ
+// (商材別の adaptiveOpening。V5.50 の第5回)。候補は熱風おろしと超4連打ち。超4連打ちの形から漏れやすく、遠いマスを打つ手ほど、
+// また集中力と温度の減りが少ない手ほど高く見る。一打でゾーンに届きうるマスを含む手は値を 0 にする。
+// 盤面は商材ごとに決まっているので、選ぶ手も商材ごとに決まる(ネビュラスブレード・黒夜叉のよろい下は、下の4マスへの超4連打ち)。
 function adaptiveDoubleOpening(ms, f, t, cfg){
   if(t !== 1600 || !ms.every(m=>m.current===0)) return null;
   const candidates = moves(ms,f,t,cfg);
