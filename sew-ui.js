@@ -677,9 +677,9 @@ function renderPicker(){
   if(PICK.band) cr.push('<span class="pk-sep">▶</span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
   crumbs.innerHTML = cr.join('');
   if(!PICK.cat){
-    body.innerHTML = '<div class="pk-grid">' + CAT_ORDER.map(c => {
+    body.innerHTML = '<div class="pk-grid categories">' + CAT_ORDER.map(c => {
       const n = SEW_RECIPES.filter(r => r.category === c).length;
-      return `<button onclick="PICK.cat='${c}';renderPicker()">${CAT_JA[c]}<small>${n}件</small></button>`;
+      return `<button class="pk-btn" onclick="PICK.cat='${c}';renderPicker()">${CAT_JA[c]}<small>${n}件</small></button>`;
     }).join('') + '</div>';
     return;
   }
@@ -687,8 +687,8 @@ function renderPicker(){
   if(!PICK.band){
     const bands = new Map();
     for(const r of list){ const b = bandOf(r); const k = b[0]; bands.set(k, (bands.get(k) || 0) + 1); }
-    body.innerHTML = '<div class="pk-grid">' + [...bands.keys()].sort((a, b) => b - a).map(k =>
-      `<button onclick="PICK.band=[${k},${k + 9}];renderPicker()">装備Lv${k}〜${k + 9}<small>${bands.get(k)}件</small></button>`).join('') + '</div>';
+    body.innerHTML = '<div class="pk-grid categories">' + [...bands.keys()].sort((a, b) => b - a).map(k =>
+      `<button class="pk-btn" onclick="PICK.band=[${k},${k + 9}];renderPicker()">装備Lv${k}〜${k + 9}<small>${bands.get(k)}件</small></button>`).join('') + '</div>';
     return;
   }
   const rs = list.filter(r => r.equipLevel >= PICK.band[0] && r.equipLevel <= PICK.band[1]).sort((a, b) => b.equipLevel - a.equipLevel || a.id - b.id);
