@@ -525,14 +525,18 @@ const ITEM_PARAM_ADD = {
   //   4回目(種909で選び、種1010・800局で確かめ、種1111・各1000局で測った): 12品を選んで確かめで残ったのは2品だけ
   //   (12品まとめて z=0.50)。重みを1つずつ変える探し方は、ここで頭打ち。
   //     ラッシュグローブ far 3.75: 39.5% → 40.8%(27対40、z=1.59)/ ラッシュシューズ 組 kham の上に組 tight の重み: 62.7% → 64.5%(z=1.00)
-  メタリオンスピア: { far: 0 },
+  // earlyError は種16611・1500局で 45.4% → 47.7%(141対176、z=1.97)。
+  メタリオンスピア: { far: 0, earlyError: 1 },
   ラッシュシューズ: { cap: 24, adv: 0.375, land: 4.5, save: 0, center: 0, pr: 0.4, boostPlan: 0, heat: 4, rush: 0.6, effK: 4, far: 5 },
   ラッシュグローブ: { far: 3.75 },
   ラッシュバンド: { boostPlan: 0 },
   ラッシュボトム: { psEff: 2 },
   スパイラルダガー: { turn: 5, land: 3, cap: 24, adv: 1.5, heat: 1, pr: 2.4, te: 7.5, ov: 6, rush: 0, center: 4.5, litReady: 100, allocateEnd: 1 },   // allocateEnd は影星の短刀の上(V5.40)
-  レーザーエッジ: { pr: 0.2, stageAim: 1 },   // stageAim は V5.50。選ぶ種15601・500局 47.2% → 49.8%(5対18、z=2.71)/ 確かめの種15611・1500局
+  // litWait は点灯案への追加。種16801・1500局で 60.1% → 62.6%(51対88、z=3.14)。
+  レーザーエッジ: { pr: 0.2, stageAim: 1, litWait: 1 },   // stageAim は V5.50。選ぶ種15601・500局 47.2% → 49.8%(5対18、z=2.71)/ 確かめの種15611・1500局
                                             // +2.2pt(z=3.58)/ 種30001・1000局(triFinish と合わせて)48.9% → 49.9%(36対46、z=1.10)
+  // 戻る量を前進量から引く。種16821・1500局で 57.1% → 60.6%(306対358、z=2.02)。
+  奇跡の鍛冶ハンマー: { mdc: 1 },
   機甲兵のこて: { effK: 2 },
   ガナドールバンド: { heat: 4 },
   セレーネアックス: { heat: 0 },
@@ -1849,6 +1853,9 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //    55.0% → 57.3%(8328対12365、z=28.06)、z ≤ −2 の商材は無し。先読みの中の打ち手(IN_ROLLOUT)と必殺の間は、どれも使わない)
 //   ldpF / ldpFR : その計算で見る集中力の上限(既定 120 / 先読みの中 80)
 //   triFinish : 戻り以外で、残り3マスに使う集中力と誤差の配分を比較する(既定 1)。
+//   earlyError : 仕上げ済みの期待誤差から、残り3マス以上での1マスあたりの許容を見積もる(商材別)。
+//   litWait : 点灯していないマスに通常で着地する手は、集中力に余裕があれば後回しにする(商材別)。
+//   litRhythm : 威力会心率上昇で、残り3マス以上なら次の点灯と点灯マスへの安全な前進を評価する(既定 1)。
 //   stageAim : 3〜4マス残りで遠いマスがあり、集中力が足りない時に、上下ねらい打ちを上下打ちに替える(商材別。ITEM_PARAM_ADD のレーザーエッジ)。
 //   (2026-12-04、V5.50。Codex の第3回。2つを入れた版と V5.40 の版の全179商材: 種15801・各500局 57.69% → 58.25%(2941対3449、z=6.36)/
 //    種30001・各1000局 57.3% → 57.9%(5929対6979、z=9.24。戻りの39商材は変わらない)。z ≤ −2 は超あまつゆのいと(種30001 で z=−2.04)
@@ -1868,7 +1875,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, er:1, hsSetup:1,
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
                  trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
@@ -3124,6 +3131,56 @@ function pairFinishMove(ms, f, t, P, cfg, current){
   return best;
 }
 
+// まだ他のマスを打てる段階では、通常打で誤差が確定するリスクを比べる。
+function earlyErrorCost(ms, x, t, cfg, share){
+  let loss = 0;
+  for(const i of x.tg){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    const rolls = rollsForMass(x.sk, t, cfg.trait, i);
+    if(!rolls || gap <= 0 || rolls[rolls.length - 1] < gap) continue;
+    const post = redoPost(i, m);
+    const width = m.zoneHigh - m.zoneLow + 1;
+    let error = 0;
+    for(const roll of rolls){
+      const land = m.current + roll;
+      if(land < m.zoneLow) continue;
+      for(let u = 0; u < width; u++){
+        const excess = massError(land, m.zoneLow + u, m.zoneLow, m.zoneHigh) - share;
+        if(excess > 0) error += (post ? post[u] : 1 / width) * excess;
+      }
+    }
+    loss += (1 - critForMass(x.sk, cfg, t, i)) * error / rolls.length;
+  }
+  return loss;
+}
+
+// 点灯している時は、遠いマスでも威力2倍を安全に使えるなら前進に使う。
+function litRhythmValue(ms, x, t, cfg){
+  const i = litMassIndex;
+  if(i === null) return x.nt % 200 === 0 ? 2 : 0;
+  if(!x.tg.includes(i)) return 0;
+  const m = ms[i], gap = m.zoneLow - m.current;
+  const rolls = rollsForMass(x.sk, t, cfg.trait, i);
+  if(!rolls || gap <= 0 || x.overP) return 0;
+  const middle = rolls[Math.floor(rolls.length / 2)];
+  return 2 * Math.min(1, middle / gap);
+}
+
+// 点灯していないマスで通常打が先にゾーンへ入る手を後回しにする。
+function unlitFinishCost(ms, x, t, cfg){
+  let cost = 0;
+  for(const i of x.tg){
+    if(i === litMassIndex) continue;
+    const gap = ms[i].zoneLow - ms[i].current;
+    const r = rollsForMass(x.sk, t, cfg.trait, i);
+    if(!r || gap <= 0 || r[r.length - 1] < gap) continue;
+    let n = 0;
+    for(const roll of r) if(roll >= gap) n++;
+    cost += 4 * (1 - critForMass(x.sk, cfg, t, i)) * n / r.length;
+  }
+  return cost;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -3365,6 +3422,24 @@ function stratB0(ms,f,t,P,cfg){
   }
   const spare = f - reserve;          // 会心狙いに使える余剰
   const tight = spare < 0;            // 到達すら危うい
+
+  // 残り2マス以下は仕上げの打ち方に任せる。
+  const rhythmEnabled = (P.litRhythm > 0 || P.litWait > 0) && cfg.trait === 'kaishin';
+  const earlyErrorEnabled = P.earlyError > 0 && cfg.trait !== 'modori' && spare >= 12;
+  const open = !HS && (rhythmEnabled || earlyErrorEnabled) ?
+    ms.filter(m => m.current < m.zoneLow).length : 0;
+  const useLitRhythm = rhythmEnabled && open >= 3;
+  const useEarlyError = earlyErrorEnabled && open >= 3;
+  const useLitWait = P.litWait > 0 && useLitRhythm && spare >= 12;
+  let share = 0;
+  if(useEarlyError){
+    let used = 0;
+    for(let i = 0; i < ms.length; i++){
+      const m = ms[i];
+      if(m.zoneHigh > 0 && m.current >= m.zoneLow) used += massExpErr(i, m);
+    }
+    share = Math.max(0, SUCCESS_THRESHOLD - used) / open;
+  }
 
   let best=null,bs=-1;
   for(const x of mv){
@@ -3761,8 +3836,11 @@ function stratB0(ms,f,t,P,cfg){
     // mdc: 戻りの地金で、打った後の温度が200の倍数になり戻りが未到達のマスに来る手は、
     // 戻る量(平均)を前進から差し引く。既定 0。
     if(P.mdc && cfg.trait === 'modori') adv -= P.mdc * modoriLossAfter(ms, x, t, cfg);
+    const earlyCost = useEarlyError && affordable ? earlyErrorCost(ms, x, t, cfg, share) : 0;
+    const rhythm = useLitRhythm ? litRhythmValue(ms, x, t, cfg) : 0;
+    const wait = useLitWait ? unlitFinishCost(ms, x, t, cfg) : 0;
     const score=cap*capW + (adv/effC)*advW + litR + landBonus + prio*P.pr + farBonus
-              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov;
+              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov + rhythm - 2*earlyCost - wait;
     if(RANK) RANK.push({x, s:score});
     if(score>bs){bs=score;best=x;}
   }
