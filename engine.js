@@ -511,6 +511,10 @@ const ITEM_PARAM_OF = {
 // プラチナ鍛冶ハンマー: 出典は「プラチナ鍛冶ハンマ」(ハンマーの表 HAMMERS の名前と同じ「プラチナ鍛冶ハンマー」に直す)。
 const CRAFT_NAME_FIX = { プラチナ鍛冶ハンマ: 'プラチナ鍛冶ハンマー' };
 const ITEM_PARAM_ADD = {
+  // 近いマスに散るみだれ打ちを減らす。種19121・1500局で65.13% → 67.67%(153対191、z=2.05)。
+  プラチナフライパン: { guideProgress: 1 },
+  // 戻りが起きない手番の着地誤差を抑える。種19101・500局で62.0% → 66.6%(38対61、z=2.31)。
+  奇跡の錬金ツボ: { returnAccuracy: 1 },
   // V5.50(第5回。2026-12-04): たたき変化の開幕。開幕の2案(1600℃の最初の一打を盤面から選ぶ adaptiveOpening・開幕の定跡を使わない
   //   opening: 0)を、たたき変化の40商材すべてで打ち比べ、選ぶ種と確かめの種の両方を通った3商材だけに入れた(全商材で定跡を外すと
   //   種17701で 2819対2337、z=−6.71 と悪い)。選ぶ種17701・400局 / 確かめの種・1500局 / 種30001・1000局(第4回の版と同じ局どうし)。
@@ -1876,6 +1880,9 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //   triFinish : 戻り以外で、残り3マスに使う集中力と誤差の配分を比較する(既定 1)。
 //   earlyError : 仕上げ済みの期待誤差から、残り3マス以上での1マスあたりの許容を見積もる(商材別。ITEM_PARAM_ADD のメタリオンスピア)。
 //   litWait : 点灯していないマスに通常で着地する手は、集中力に余裕があれば後回しにする(商材別。ITEM_PARAM_ADD のレーザーエッジ)。
+//   returnGroupAccuracy : 戻りが起きない手番では、複数マスの通常着地で使う誤差を見積もる(既定 1)。
+//   returnAccuracy : 同じ評価を単発にも使う(商材別)。
+//   guideProgress : 遠いマスが残る時に、近いマスへ散るみだれ打ちを控える(商材別)。
 //   litRhythm : 威力会心率上昇で、残り3マス以上なら次の点灯と点灯マスへの安全な前進を評価する(既定 1)。
 //   (2026-12-04、V5.50。Codex の第4回。この3つは stratB0 の点数に足す形で、必殺の間は使わないが、先読みの中の打ち手でも使う。
 //    litRhythm は選ぶ種16201・対象2400局で z=4.66、種16301・全179商材×各500局で 1939対2769(z=12.10)。第4回を全部入れた版と第3回の版の
@@ -1905,7 +1912,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, returnGroupAccuracy:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
                  trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
@@ -3241,6 +3248,19 @@ function adaptiveDoubleOpening(ms, f, t, cfg){
   return best;
 }
 
+// みだれ打ちは近いマスにも当たる。遠いマスが残る間は、その分を寄せの効率から引く。
+function scatteredProgressCost(ms, x, t, cfg){
+  const r=getRollCandidates(x.sk,t,cfg.trait,false);
+  const near=3*r[r.length-1];
+  if(!x.tg.some(i=>ms[i].zoneLow-ms[i].current>=2*near)) return 0;
+  let lost=0;
+  for(const i of x.tg){
+    const gap=ms[i].zoneLow-ms[i].current;
+    if(gap>0 && gap<near) lost+=(1-gap/near)*r[Math.floor(r.length/2)];
+  }
+  return lost*MIDARE_HITS/x.tg.length;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -3486,7 +3506,11 @@ function stratB0(ms,f,t,P,cfg){
 
   // 残り2マス以下は仕上げの打ち方に任せる。
   const rhythmEnabled = (P.litRhythm > 0 || P.litWait > 0) && cfg.trait === 'kaishin';
-  const earlyErrorEnabled = P.earlyError > 0 && cfg.trait !== 'modori' && spare >= 12;
+  // 戻りが起きない手で通常着地する時だけ、途中の誤差を評価する。
+  const singleReturnAccuracy = P.returnAccuracy > 0;
+  const returnAccuracy = (singleReturnAccuracy || P.returnGroupAccuracy > 0) &&
+    cfg.trait === 'modori' && !ms.some(m=>m.current>m.zoneHigh);
+  const earlyErrorEnabled = ((P.earlyError > 0 && cfg.trait !== 'modori') || returnAccuracy) && spare >= 12;
   const open = !HS && (rhythmEnabled || earlyErrorEnabled) ?
     ms.filter(m => m.current < m.zoneLow).length : 0;
   const useLitRhythm = rhythmEnabled && open >= 3;
@@ -3502,6 +3526,8 @@ function stratB0(ms,f,t,P,cfg){
     share = Math.max(0, SUCCESS_THRESHOLD - used) / open;
   }
 
+  const guideProgress = P.guideProgress > 0 && !HS && cfg.trait === 'modori' &&
+    ms.filter(m=>m.current<m.zoneLow).length>=3;
   let best=null,bs=-1;
   for(const x of mv){
     if(x.sk.masses===0){
@@ -3516,6 +3542,7 @@ function stratB0(ms,f,t,P,cfg){
       // みだれ打ち: どこに当たるか分からないので、会心で仕留める価値や本会心の加点は見ず、
       // 前進の期待値・残り距離・超過の確率だけで測る
       let advM = x.advE;
+      if(guideProgress) advM -= scatteredProgressCost(ms,x,t,cfg);
       if(P.mdc && cfg.trait === 'modori') advM -= P.mdc * modoriLossAfter(ms, x, t, cfg);
       const effM = x.c + (P.tcost || 0) * Math.max(0, -x.sk.tempDelta);
       const sc = (advM / effM) * P.adv * (P.midareW === undefined ? 1 : P.midareW)
@@ -3536,7 +3563,8 @@ function stratB0(ms,f,t,P,cfg){
       // 多マス技の対象になりにくいマスは最後に取り残され、
       // 低温・低集中力で処理する羽目になって誤差が膨らむ。
       // 残り距離が大きいマスほど優先して片付ける。
-      prio += (m.zoneLow-m.current)/Math.max(1,m.zoneLow);
+      const gap = m.zoneLow-m.current;
+      prio += guideProgress ? Math.min(1,gap/160) : gap/Math.max(1,m.zoneLow);
       // 会心が理想値を捉える確率。
       // 「会心の伸びが理想値を通過する」割合なので、これがそのまま
       // 本会心になる見込みを表す。ゾーンから遠ければ自然に0に近づく。
@@ -3897,7 +3925,8 @@ function stratB0(ms,f,t,P,cfg){
     // mdc: 戻りの地金で、打った後の温度が200の倍数になり戻りが未到達のマスに来る手は、
     // 戻る量(平均)を前進から差し引く。既定 0。
     if(P.mdc && cfg.trait === 'modori') adv -= P.mdc * modoriLossAfter(ms, x, t, cfg);
-    const earlyCost = useEarlyError && affordable ? earlyErrorCost(ms, x, t, cfg, share) : 0;
+    const estimateReturnError = !returnAccuracy || (x.nt%200!==0 && (singleReturnAccuracy || x.tg.length>1));
+    const earlyCost = useEarlyError && affordable && estimateReturnError ? earlyErrorCost(ms, x, t, cfg, share) : 0;
     const rhythm = useLitRhythm ? litRhythmValue(ms, x, t, cfg) : 0;
     const wait = useLitWait ? unlitFinishCost(ms, x, t, cfg) : 0;
     const score=cap*capW + (adv/effC)*advW + litR + landBonus + prio*P.pr + farBonus
