@@ -543,14 +543,13 @@ function primaryAction(){
   if(G.rec && G.plan.length){
     const n = recCount();
     return { kind:'exec', label: G.rec.tg.length ? '打った' : (n > 1 ? `${n}回使った` : '使った'),
-             sub: G.rec.tg.length ? '結果の入力へ' : '推奨手を計算',
              run: () => applyExecuted(n) };
   }
   const active = G.masses.filter(m => !m.off);
   // 全マス到達(戻りの地金では超過も取り戻せるので、超過が残る間は続ける。boardDone)・温度切れで、やり直しの推奨も無ければ、
   // 仕上げる。結果を選ぶと同じ商材の次の盤になる(裁縫の「しあげた」と同じ)
   if((active.length && boardDone(G.masses, G.trait)) || G.temp <= 0)
-    return { kind:'finish', label:'仕上げた', sub:'結果を選ぶ', run: finishGame };
+    return { kind:'finish', label:'仕上げた', run: finishGame };
   return { kind:'calc', label:'推奨手を計算', run: doCalc };
 }
 function onPrimary(){
