@@ -83,25 +83,25 @@
     "yumon": {
       "greedy": {
         "games": 300,
-        "great": 35.7,
-        "unreached": 10.3,
-        "over": 8,
-        "avgErr": 5.75,
-        "avgMoves": 27,
-        "avgFocusLeft": 7.6,
-        "fingerprint": "b4665366"
+        "great": 37.7,
+        "unreached": 9.3,
+        "over": 9,
+        "avgErr": 5.78,
+        "avgMoves": 26.8,
+        "avgFocusLeft": 7,
+        "fingerprint": "d5c690b8"
       }
     },
     "orb": {
       "greedy": {
         "games": 300,
-        "great": 64.7,
-        "unreached": 1.3,
+        "great": 72.3,
+        "unreached": 0.7,
         "over": 4.3,
-        "avgErr": 6.4,
-        "avgMoves": 17.1,
-        "avgFocusLeft": 16.3,
-        "fingerprint": "a5ee5be5"
+        "avgErr": 5.98,
+        "avgMoves": 17.2,
+        "avgFocusLeft": 14.9,
+        "fingerprint": "3b46bb8b"
       }
     },
     "kajihammer": {
