@@ -1018,7 +1018,7 @@ function syncPrimary(){
       else { label = '入力おわり'; run = midareDone; }
     }
   } else if(S.phase === 'move'){
-    if(S.rec){ label = S.rec.finish ? 'しあげた' : '使った'; sub = S.rec.finish ? '結果を選ぶ' : ''; run = () => useMove(S.rec); }
+    if(S.rec){ label = S.rec.finish ? 'しあげた' : '使った'; run = () => useMove(S.rec); }
     else { label = '推奨手を計算'; run = calcRec; }
   }
   btn.disabled = !run;
