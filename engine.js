@@ -511,6 +511,31 @@ const ITEM_PARAM_OF = {
 // プラチナ鍛冶ハンマー: 出典は「プラチナ鍛冶ハンマ」(ハンマーの表 HAMMERS の名前と同じ「プラチナ鍛冶ハンマー」に直す)。
 const CRAFT_NAME_FIX = { プラチナ鍛冶ハンマ: 'プラチナ鍛冶ハンマー' };
 const ITEM_PARAM_ADD = {
+  // V5.50(第7回。2026-12-05): たたき変化の開幕で、1600℃の最初の一打を、次の一打まで仮に進めて選ぶ(alignOpening。PARAMS の説明)。
+  //   たたき変化の全40商材に入れると悪い(種19901・各400局 2077対1981、z=−1.51。ネビュラスブレードが 131対54、z=−5.66)ので、
+  //   選ぶ種19901・400局と確かめの種20121・1500局の両方を通った3商材だけに入れた。数字は 選ぶ種 / 確かめの種 / 種30001・1000局
+  //   (第6回の版と同じ局どうし)。
+  鋼神のツメ: { alignOpening: 1 },          // 36.0% → 42.8%(76対103、z=2.02)/ 40.1% → 43.5%(326対377、z=1.92)/ 36.2% → 44.1%(188対267、z=3.70)
+  黒夜叉のかぶと: { alignOpening: 1 },      // 39.5% → 46.3%(77対104、z=2.01)/ 40.5% → 45.3%(315対386、z=2.68)/ 41.8% → 45.3%(217対252、z=1.62)
+  コスモスアーマー下: { alignOpening: 1 },  // 35.0% → 47.3%(69対118、z=3.58)/ 39.1% → 44.1%(293対367、z=2.88)/ 37.9% → 45.6%(205対282、z=3.49)
+
+  // V5.50(第6回。2026-12-05): 戻りの地金。戻りの39商材の既定は returnGroupAccuracy(PARAMS の説明)。次の2商材の旗は、選ぶ種18901・
+  //   戻り39商材×各400局と確かめの種の両方を通った。数字は 選ぶ種 / 確かめの種 / 種30001・1000局(第5回の版と同じ局どうし。
+  //   既定の returnGroupAccuracy の分も含む)。
+  // プラチナフライパンは、遠いマスが残る間は、近いマスにも散るみだれ打ちを控えて、遠いマスを先に詰める。
+  プラチナフライパン: { guideProgress: 1 },   // 65.0% → 70.0%(35対55、z=2.11)/ 種19121・1500局 65.1% → 67.7%(153対191、z=2.05)/ 66.4% → 69.8%(161対195、z=1.80)
+  // 奇跡の錬金ツボは、着地の誤差の見積もりを、1マスだけを打つ技にも使う。
+  奇跡の錬金ツボ: { returnAccuracy: 1 },      // 64.8% → 69.8%(31対51、z=2.21)/ 種19101・500局 62.0% → 66.6%(38対61、z=2.31)/ 66.5% → 67.7%(91対103、z=0.86)
+  // V5.50(第5回。2026-12-04): たたき変化の開幕。開幕の2案(1600℃の最初の一打を盤面から選ぶ adaptiveOpening・開幕の定跡を使わない
+  //   opening: 0)を、たたき変化の40商材すべてで打ち比べ、選ぶ種と確かめの種の両方を通った3商材だけに入れた(全商材で定跡を外すと
+  //   種17701で 2819対2337、z=−6.71 と悪い)。選ぶ種17701・400局 / 確かめの種・1500局 / 種30001・1000局(第4回の版と同じ局どうし)。
+  // adaptiveOpening は、ネビュラスブレード・黒夜叉のよろい下では、マス1 への熱風おろしの代わりに下の4マスへの超4連打ち。
+  ネビュラスブレード: { adaptiveOpening: 1 },   // 76対118(z=3.02)/ 種17811 39.6% → 51.9%(276対460、z=6.78)/ 36.2% → 52.0%(168対326、z=7.11)
+  黒夜叉のよろい下: { adaptiveOpening: 1 },     // 77対120(z=3.06)/ 種17811 40.4% → 46.7%(300対394、z=3.57)/ 40.6% → 47.2%(199対265、z=3.06)
+  // 魔衛隊士のグリーブは開幕の定跡(威力2倍の番に4マス技を撃つ・その前の寄せと加熱など)を使わず、序盤も推奨手の点数で選ぶ
+  //   (2200℃まで上げてマス2 へ熱風おろしを打つところまでは前と同じ)。
+  魔衛隊士のグリーブ: { opening: 0 },           // 75対110(z=2.57)/ 種17821 47.9% → 58.7%(266対427、z=6.12)/ 48.0% → 57.6%(184対280、z=4.46)
+
   // 2026-10-17: 装備Lv135 の22品(武器10・防具12)の見直し(利用者の指示「追加した135レベル装備は大成功率低いものを中心に全て最適化」)。
   //   品ごとに、重みを1つずつ ×0〜×3 に変えた案・重みの組への置き換え・技を使わない案(ban)・2マス残りの総当たり(ldp2)を
   //   打ち切りありで比べ(tools/kaji-select.js。種101・303、最大400局)、選んだ案を別の種で確かめ(種202・404、600局、z ≥ 1.5)、
@@ -525,14 +550,25 @@ const ITEM_PARAM_ADD = {
   //   4回目(種909で選び、種1010・800局で確かめ、種1111・各1000局で測った): 12品を選んで確かめで残ったのは2品だけ
   //   (12品まとめて z=0.50)。重みを1つずつ変える探し方は、ここで頭打ち。
   //     ラッシュグローブ far 3.75: 39.5% → 40.8%(27対40、z=1.59)/ ラッシュシューズ 組 kham の上に組 tight の重み: 62.7% → 64.5%(z=1.00)
-  メタリオンスピア: { far: 0 },
+  // earlyError は V5.50(第4回)。選ぶ種16201・300局 23対40(z=2.14)/ 確かめの種16611・1500局 45.4% → 47.7%(141対176、z=1.97)/
+  // 種17101・4000局 46.3% → 47.0%(385対412、z=0.96)/ 種30001・1000局 44.5% → 46.6%(96対117、z=1.44)
+  メタリオンスピア: { far: 0, earlyError: 1 },
   ラッシュシューズ: { cap: 24, adv: 0.375, land: 4.5, save: 0, center: 0, pr: 0.4, boostPlan: 0, heat: 4, rush: 0.6, effK: 4, far: 5 },
   ラッシュグローブ: { far: 3.75 },
   ラッシュバンド: { boostPlan: 0 },
   ラッシュボトム: { psEff: 2 },
   スパイラルダガー: { turn: 5, land: 3, cap: 24, adv: 1.5, heat: 1, pr: 2.4, te: 7.5, ov: 6, rush: 0, center: 4.5, litReady: 100, allocateEnd: 1 },   // allocateEnd は影星の短刀の上(V5.40)
-  レーザーエッジ: { pr: 0.2 },
-  機甲兵のこて: { effK: 2 },
+  // litWait は V5.50(第4回)。litRhythm の上に足す。選ぶ種16401・400局 60.0% → 63.5%(8対22、z=2.56)/ 確かめの種16801・1500局
+  // 60.1% → 62.6%(51対88、z=3.14)。
+  // 種30001・1000局では、litRhythm と合わせて第3回の版の 49.9% → 62.3%(94対218、z=7.02)
+  レーザーエッジ: { pr: 0.2, stageAim: 1, litWait: 1 },   // stageAim は V5.50。選ぶ種15601・500局 47.2% → 49.8%(5対18、z=2.71)/ 確かめの種15611・1500局
+                                            // +2.2pt(z=3.58)/ 種30001・1000局(triFinish と合わせて)48.9% → 49.9%(36対46、z=1.10)
+  // mdc(戻る量を前進から引く)は V5.50(第4回)。選ぶ種16501・300局 59.0% → 67.3%(53対78、z=2.18)/ 確かめの種16821・1500局 57.1% → 60.6%
+  // (306対358、z=2.02)/ 種17111・4000局 60.0% → 60.9%(806対842、z=0.89)/ 種30001・1000局 57.3% → 60.2%(205対234、z=1.38)
+  奇跡の鍛冶ハンマー: { mdc: 1 },
+  // finishBudget: 0 は V5.50(第7回)。集中力変化の既定の finishBudget を、この商材だけ外す(Codex の統合の比べ 種20201・500局で
+  // 24対12、z=−2.00。打ち直した種20211・2000局で 56.3% → 54.1%(122対78、z=−3.11))。
+  機甲兵のこて: { effK: 2, finishBudget: 0 },
   ガナドールバンド: { heat: 4 },
   セレーネアックス: { heat: 0 },
   // 影星の短刀(短剣・2マス・許容誤差0): 2マス残りの総当たり(ldp2)。もう1マスに残す集中力は少なめ(ldp2R 0.1・ldp2C 25)。
@@ -668,10 +704,26 @@ const PRESET_RATES = {};
 for(const k of Object.keys(PRESET_RATES)) if(PRESETS[k]) PRESETS[k].rate = PRESET_RATES[k];
 // 先読みをしない打ち方(貪欲)の大成功率(%)。商材の選択欄に「簡易 ◯%」と薄い字で出す参考値(利用者の指示)。
 // 先読みありの目安(PRESET_RATES)は実際に近い値、こちらは全商材を速く測れる簡易の値。先読みが無い分、多くの商材で低めに出る。
-// 測り方: 職人Lv80・光のハンマー★3・乱数テープ・種44・各1000局(95%の範囲は ±3pt ほど)。V5.40 のエンジン(全商材を測り直した)。
+// 測り方: 職人Lv80・光のハンマー★3・乱数テープ・種44・各1000局(95%の範囲は ±3pt ほど)。V5.50 のエンジン(第7回まで)。
 // 推奨手を変えたら node tools/greedy-rates.js --write 1 で測り直して置き換える。
 // V5.40(2026-12-04、残り2マスの仕上げの見直し)で全179商材を測り直した: 平均 55.7 → 57.8%・50%未満 62 → 53・60%未満 112 → 99・
 //   70%未満 154 → 148(前の値は、それぞれの商材を最後に測った版のもの)。
+// V5.50(2026-12-04、残り3マスの配分 triFinish・レーザーエッジの stageAim)で全179商材を測り直した: 平均 57.8 → 58.6%・
+//   50%未満 53 → 50・60%未満 99 → 95・70%未満 148 → 146(戻りの39商材は打ち方が変わらないので同じ値)。
+// V5.50 の第4回(2026-12-04、威力会心率上昇の litRhythm・商材別の litWait・earlyError・mdc)でも全179商材を測り直した: 平均 58.6 → 59.4%・
+//   50%未満 50 → 48・60%未満 95 → 88・70%未満 146 → 142(値が変わったのは、打ち方が変わった威力会心率上昇の42商材とメタリオンスピア・
+//   奇跡の鍛冶ハンマーだけ)。
+// V5.50 の第5回(2026-12-04、たたき変化の開幕の adaptiveOpening・opening)は、打ち方が変わった3商材だけを測り直した: ネビュラスブレード
+//   35.8 → 52.9%・黒夜叉のよろい下 41.8 → 50.8%・魔衛隊士のグリーブ 51.1 → 56.9%。平均 59.4 → 59.6%・50%未満 48 → 46・60%未満 88 → 88・
+//   70%未満 142 → 142。ほかの176商材は、変えたところを通らず、種30001の全局で結果(誤差・残りの集中力まで)が同じだったので、
+//   第4回の値のまま。
+// V5.50 の第6回(2026-12-05、戻りの returnGroupAccuracy・商材別の returnAccuracy・guideProgress)は、戻りの39商材だけを測り直した:
+//   戻りの平均 53.7 → 54.8%。全体の平均 59.6 → 59.8%・50%未満 46 → 44・60%未満 88 → 88・70%未満 142 → 141。ほかの140商材は、
+//   変えたところを通らず(どれも戻りの地金の時だけ)、種30001の全局で結果が同じだったので、第5回の値のまま。
+// V5.50 の第7回(2026-12-05、集中力変化の finishBudget・たたき変化3商材の alignOpening)は、集中力変化の58商材とたたき変化の3商材だけを
+//   測り直した(値が変わったのは33商材): 集中力変化の平均 62.0 → 62.6%・たたき変化 52.9 → 53.1%。全体の平均 59.8 → 60.0%・
+//   50%未満 44 → 39・60%未満 88 → 87・70%未満 141 → 141。ほかの118商材は、変えたところを通らず(集中力変化の地金か、旗を付けた
+//   3商材の時だけ)、種30001の全局で結果が同じだったので、第6回の値のまま。
 // 下の V4.01〜V5.30 の記録は、V5.40 の測り直しの前の経緯。
 // Ver.8.1 の防具10商材(2026-10-16 に追加)は、V4.01 のエンジンで同じ測り方(種44・各1000局)で測って足した。
 // 2026-10-17 に装備Lv135 の見直しで重みを変えた6商材(機甲兵のレシーバー・ラッシュバンド・ラッシュボトム・ラッシュシューズ・
@@ -680,42 +732,42 @@ for(const k of Object.keys(PRESET_RATES)) if(PRESETS[k]) PRESETS[k].rate = PRESE
 // そのうち重みの組を入れた4商材(機甲兵のグリーブ・こて、ラッシュシューズ・ジャケット)は、入れた後に同じ測り方で測り直した。
 // 2026-11-24 にマス1 の値を直したコスモスアーマー上(140-149 → 220-229)は、直した後に同じ測り方で測り直した(直す前は 53.7%)。
 const PRESET_GREEDY = {
-  奇跡の鍛冶ハンマー:60.7, kajihammer:78.1, 奇跡のさいほう針:60.4, 光のさいほう針:61.3, 奇跡の木工刀:54.1,
-  光の木工刀:58.8, 奇跡の錬金ランプ:49.9, 光の錬金ランプ:65.9, 奇跡の錬金ツボ:69.8, 光の錬金ツボ:78.5,
-  奇跡のフライパン:62, 光のフライパン:77.1, orb:66.6, amatsuyu:53.3, kagayaki:62.2,
-  hidane:57.6, 黄金の飾り片手剣:77.9, 黄金の飾り両手剣:63.8, 黄金の飾り短剣:81.8, 黄金の飾りヤリ:59.7,
-  黄金の飾りオノ:83, 黄金の飾りハンマー:63.2, 黄金の飾りツメ:65.2, 黄金の飾りブーメラン:72.5, 黄金の飾りムチ:81.4,
-  黄金の飾りスティック:65.3, 黄金の飾り両手杖:73.6, 黄金の飾り棍:68.9, 黄金の飾り扇:65.4, 黄金の飾り弓:71.1,
-  黄金の飾り盾:75.3, 黄金の飾りかぶと:70.8, 黄金の飾りよろい上:70.5, 黄金の飾りよろい下:69.7, 黄金の飾りこて:84.2,
-  黄金の飾りくつ:76, 色飾りタイルのランプ:68.5, プラチナ鍛冶ハンマ:61.3, プラチナさいほう針:76.1, プラチナ木工刀:72.3,
-  プラチナ錬金ランプ:48, プラチナ錬金ツボ:65.7, プラチナフライパン:66, 超鍛冶ハンマー:68, 超さいほう針:69.6,
-  超木工刀:60.7, 超錬金ランプ:53.9, 超錬金ツボ:72.1, 超フライパン:80.4, maoulamp:65.3,
-  まおうのランプ呪文:65.5, あくまの錬金ツボ:58.5, あくまのツボ呪文:58.5, ぎんのルアー:55.7, プラチナルアー:57.1,
-  マデュライトルアー:60.3, 天使のルアー:60.4, トゲトゲルアー:51.3, やいばのルアー:54.1, メタスラの盾:55.6,
-  bloom:52.9, ブルバックラー:62.2, ブレスガーダー:43.9, ミニュアデスの盾:40.4, アクエリアスガード:42.9,
-  プロミネンスの盾:43.1, メテオシールド:61.3, kimonsho:60.3, みずがめの大盾:47.7, 古代鏡の大盾:48.8,
-  神樹の大盾:50, 天球の大盾:46.5, ゴシックミトラ:56.3, ゴシックハット:59.1, ガナドールバンド:64.6,
-  聖域の額当て:63.2, 魔衛隊士のかぶと:48.9, コスモスヘルム:49.6, トライドニット:59.1, 一角鬼の額当て:43,
-  黒夜叉のかぶと:40.2, ゴシックコート上:78.2, ゴシックビスチェ:75.6, ガナドールスーツ上:70.8, 聖域の闘衣上:69.1,
-  魔衛隊士のよろい上:55.9, コスモスアーマー上:49.9, トライドアーマー:36.1, 一角鬼の闘着上:47, 黒夜叉のよろい上:59.9,
-  げんぶの道着下:63.6, ゴシックコート下:74.4, ゴシックフリル:73.8, ガナドールスーツ下:52, 聖域の闘衣下:57.7,
-  魔衛隊士のよろい下:35.1, コスモスアーマー下:38.6, トライドズボン:43.7, 一角鬼の闘着下:50, 黒夜叉のよろい下:39.4,
-  ゴシックグローブ:58.1, ゴシックアーム:60.3, ガナドールグローブ:59.9, 聖域のこて:60.4, 魔衛隊士のこて:62.7,
-  コスモスのこて:55.3, トライドグローブ:58.8, 一角鬼の手甲:44.7, 黒夜叉のこて:41.9, ゴシックブーツ:75.7,
-  ゴシックニーソ:68.5, ガナドールブーツ:78.2, 聖域のブーツ:80, 魔衛隊士のグリーブ:47.5, コスモスグリーブ:58,
-  トライドブーツ:67.7, 一角鬼の脚半:58, 黒夜叉の脚甲:73.7, メタリオンガード:47.7, メタリオンシールド:48,
-  鷲王の盾:61.7, 機甲兵のレシーバー:45.2, 機甲兵のよろい上:42.6, 機甲兵のよろい下:40.6, 機甲兵のこて:53.1,
-  機甲兵のグリーブ:55.4, ラッシュバンド:47.3, ラッシュジャケット:54.7, ラッシュボトム:55.2, ラッシュグローブ:41.5,
-  ラッシュシューズ:67.7, はやぶさの剣改:50.1, 守護竜のつるぎ:51.5, 天馬の大剣:78, ネビュラスブレード:32.9,
-  聖王のナイフ:59.2, ヴェーレダガー:40, 影星の短刀:36, クロワランス:50.2, ミカヅチのやり:41.6,
-  ふぶきのオノ:62.7, セレーネアックス:51.8, キャンサークロー:61.9, 呪星のツメ:39.4, グリンガムのムチ:61.5,
-  ミスティカルソーン:44.4, ボルカノハンマー:68.7, ポラリスハンマー:38, クリスターライト:46.4, ステラトルネード:55.9,
-  レイヴンサイズ:52.2, yumon:39.6, メタリオンブレード:53.1, スパイラルダガー:62.3, メタリオンスピア:44.1,
-  閃帝のオノ:41.5, 鋼神のツメ:41.3, メタリオンウィップ:52.5, コンプレシオン:68.7, レーザーエッジ:48.2,
-  メタリオンサイズ:40, レオンソード:43.3, 獅子の大剣:60, ピスケスエッジ:47.8, アメジストライク:66.6,
-  蛮災の鎌:40.3, 不浄の滅剣:57.2, スコーピオサイス:30.4, オフビートクロー:42.2, カプリコルランス:49.5,
-  ウィズダムサイス:54.1, コメットソード:42.1, モアクラッシュ:59.5, セーラスサイズ:41.7, セーラスエッジ:63.3,
-  グラフィアス:50.8, メタルウィング:78.7, 魔除けの鎌:70, 輝天の鎌:48.1,
+  奇跡の鍛冶ハンマー:60.6, kajihammer:81.1, 奇跡のさいほう針:60.4, 光のさいほう針:61.3, 奇跡の木工刀:54.6,
+  光の木工刀:58.2, 奇跡の錬金ランプ:51.1, 光の錬金ランプ:65.4, 奇跡の錬金ツボ:72.4, 光の錬金ツボ:80.3,
+  奇跡のフライパン:62.3, 光のフライパン:79.4, orb:67.9, amatsuyu:55.2, kagayaki:65.4,
+  hidane:62.5, 黄金の飾り片手剣:80.7, 黄金の飾り両手剣:63.6, 黄金の飾り短剣:83, 黄金の飾りヤリ:58.7,
+  黄金の飾りオノ:85.2, 黄金の飾りハンマー:65.4, 黄金の飾りツメ:66.8, 黄金の飾りブーメラン:73.7, 黄金の飾りムチ:85,
+  黄金の飾りスティック:67.3, 黄金の飾り両手杖:74.5, 黄金の飾り棍:71.7, 黄金の飾り扇:67.3, 黄金の飾り弓:72.9,
+  黄金の飾り盾:77.5, 黄金の飾りかぶと:71, 黄金の飾りよろい上:70.3, 黄金の飾りよろい下:69.1, 黄金の飾りこて:84.7,
+  黄金の飾りくつ:76.8, 色飾りタイルのランプ:68.3, プラチナ鍛冶ハンマ:63.4, プラチナさいほう針:76.1, プラチナ木工刀:72.2,
+  プラチナ錬金ランプ:51.9, プラチナ錬金ツボ:65.9, プラチナフライパン:68.3, 超鍛冶ハンマー:73.1, 超さいほう針:69.6,
+  超木工刀:62.5, 超錬金ランプ:59.2, 超錬金ツボ:72.5, 超フライパン:82.7, maoulamp:66.5,
+  まおうのランプ呪文:66.8, あくまの錬金ツボ:59.2, あくまのツボ呪文:59.2, ぎんのルアー:58.4, プラチナルアー:58.5,
+  マデュライトルアー:58.8, 天使のルアー:60.9, トゲトゲルアー:52.3, やいばのルアー:53.8, メタスラの盾:56.3,
+  bloom:54.2, ブルバックラー:62.5, ブレスガーダー:43.3, ミニュアデスの盾:42.4, アクエリアスガード:43.5,
+  プロミネンスの盾:47, メテオシールド:65.5, kimonsho:61.4, みずがめの大盾:53.7, 古代鏡の大盾:51,
+  神樹の大盾:52.3, 天球の大盾:48.1, ゴシックミトラ:57.1, ゴシックハット:62.2, ガナドールバンド:68.9,
+  聖域の額当て:66.3, 魔衛隊士のかぶと:51.9, コスモスヘルム:49.2, トライドニット:61.4, 一角鬼の額当て:45,
+  黒夜叉のかぶと:44.1, ゴシックコート上:80.5, ゴシックビスチェ:77.5, ガナドールスーツ上:74.2, 聖域の闘衣上:72.5,
+  魔衛隊士のよろい上:54.2, コスモスアーマー上:49.8, トライドアーマー:36.4, 一角鬼の闘着上:46.4, 黒夜叉のよろい上:69.1,
+  げんぶの道着下:63.9, ゴシックコート下:76.4, ゴシックフリル:74.1, ガナドールスーツ下:57.2, 聖域の闘衣下:60,
+  魔衛隊士のよろい下:37, コスモスアーマー下:43.3, トライドズボン:50.5, 一角鬼の闘着下:51.3, 黒夜叉のよろい下:50.8,
+  ゴシックグローブ:59.7, ゴシックアーム:61.6, ガナドールグローブ:66.5, 聖域のこて:65.9, 魔衛隊士のこて:64.3,
+  コスモスのこて:54.8, トライドグローブ:66.2, 一角鬼の手甲:45.8, 黒夜叉のこて:43.9, ゴシックブーツ:77.3,
+  ゴシックニーソ:68.9, ガナドールブーツ:80.3, 聖域のブーツ:83.1, 魔衛隊士のグリーブ:56.9, コスモスグリーブ:57.1,
+  トライドブーツ:75.6, 一角鬼の脚半:57.7, 黒夜叉の脚甲:78.9, メタリオンガード:50.5, メタリオンシールド:53.4,
+  鷲王の盾:63.1, 機甲兵のレシーバー:46.4, 機甲兵のよろい上:42.8, 機甲兵のよろい下:43, 機甲兵のこて:53.7,
+  機甲兵のグリーブ:57.2, ラッシュバンド:49.1, ラッシュジャケット:58.6, ラッシュボトム:54.4, ラッシュグローブ:42.9,
+  ラッシュシューズ:74.9, はやぶさの剣改:50.2, 守護竜のつるぎ:51.8, 天馬の大剣:77.8, ネビュラスブレード:52.9,
+  聖王のナイフ:59.2, ヴェーレダガー:40, 影星の短刀:36, クロワランス:49.6, ミカヅチのやり:44.8,
+  ふぶきのオノ:63.1, セレーネアックス:56.1, キャンサークロー:64.3, 呪星のツメ:46.5, グリンガムのムチ:63.4,
+  ミスティカルソーン:49.6, ボルカノハンマー:72.6, ポラリスハンマー:45.6, クリスターライト:48.7, ステラトルネード:61.3,
+  レイヴンサイズ:60.8, yumon:39.9, メタリオンブレード:54.7, スパイラルダガー:62.3, メタリオンスピア:46.5,
+  閃帝のオノ:42.1, 鋼神のツメ:43.9, メタリオンウィップ:53.4, コンプレシオン:68.7, レーザーエッジ:61.7,
+  メタリオンサイズ:40.3, レオンソード:43, 獅子の大剣:62.5, ピスケスエッジ:49.4, アメジストライク:66.1,
+  蛮災の鎌:42.1, 不浄の滅剣:60.6, スコーピオサイス:28, オフビートクロー:43.7, カプリコルランス:52.9,
+  ウィズダムサイス:62.4, コメットソード:42.3, モアクラッシュ:62.7, セーラスサイズ:51.5, セーラスエッジ:71,
+  グラフィアス:50.8, メタルウィング:79.8, 魔除けの鎌:69.1, 輝天の鎌:51.5,
 };
 for(const k of Object.keys(PRESET_GREEDY)) if(PRESETS[k]) PRESETS[k].greedy = PRESET_GREEDY[k];
 
@@ -1100,8 +1152,11 @@ function ldpQ(tb, act, ti, g, F){
   const row = act.rows[ti];
   if(row.skip || row.c > F) return -1;
   const F2 = F - row.c, V2 = tb.V[F2];
+  return ldpQRow(tb, row, V2, g);
+}
+function ldpQRow(tb, row, V2, g){
   const stride = tb.gapMax + 1;
-  if(!act.sk.key) return V2[row.nti * stride + g] * LDP_INV;
+  if(!row.r) return V2[row.nti * stride + g] * LDP_INV;
   const L = tb.L, H = tb.H, c = L - g, r = row.r, cr = row.cr, nti = row.nti;
   let s = 0;
   for(let k = 0; k < r.length; k++){
@@ -1113,13 +1168,23 @@ function ldpQ(tb, act, ti, g, F){
   return s / r.length;
 }
 function ldpEnsure(tb, F){
+  if(tb.V.length > F) return;
+  const stride = tb.gapMax + 1, best = new Float64Array(stride);
   while(tb.V.length <= F){
-    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * (tb.gapMax + 1));
+    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * stride);
     tb.V.push(arr); tb.bytes += arr.byteLength;   // 消費は1以上なので、同じ集中力の値は参照しない
-    for(let ti = 0; ti < LDP_NT; ti++) for(let g = 1; g <= tb.gapMax; g++){
-      let best = 0;
-      for(const act of tb.acts){ const q = ldpQ(tb, act, ti, g, Fc); if(q > best) best = q; }
-      arr[ti * (tb.gapMax + 1) + g] = Math.round(best * LDP_SCALE);
+    for(let ti = 0; ti < LDP_NT; ti++){
+      best.fill(0);
+      for(const act of tb.acts){
+        const row = act.rows[ti];
+        if(row.skip || row.c > Fc) continue;
+        const V2 = tb.V[Fc-row.c];
+        for(let g = 1; g < stride; g++){
+          const q = ldpQRow(tb,row,V2,g);
+          if(q > best[g]) best[g] = q;
+        }
+      }
+      for(let g = 1; g < stride; g++) arr[ti*stride+g] = Math.round(best[g]*LDP_SCALE);
     }
   }
 }
@@ -1167,8 +1232,12 @@ function ldpQM(tb, act, ti, p, F, smOf){
   if(over && act.sk.key) return -1;
   const F2 = F - row.c, V2 = tb.V[F2], nti = row.nti, md = nti >= 0 && (nti + 1) % 4 === 0;
   const sm = md && smOf ? smOf(F2) : null;
-  const c = over ? tb.H + (p - tb.GM) : tb.L - p;
-  if(!act.sk.key) return ldpAfterSM(tb, V2, nti, md, sm, c);
+  return ldpQMRow(tb,row,V2,sm,md,p);
+}
+function ldpQMRow(tb,row,V2,sm,md,p){
+  const nti = row.nti;
+  const c = p > tb.GM ? tb.H + (p - tb.GM) : tb.L - p;
+  if(!row.r) return ldpAfterSM(tb, V2, nti, md, sm, c);
   const r = row.r, cr = row.cr, L = tb.L, H = tb.H;
   let s = 0;
   for(let k = 0; k < r.length; k++){
@@ -1183,14 +1252,24 @@ function ldpEnsureM(tb, F){
   if(tb.V.length > F) return;
   const cache = new Map();
   const smOf = F2 => { let x = cache.get(F2); if(!x){ x = ldpSmoothM(tb, tb.V[F2]); cache.set(F2, x); } return x; };
-  const ops = tb.acts.filter(a => !a.sk.key);          // 超えている間は温度操作だけ
+  const best = new Float64Array(tb.S);
   while(tb.V.length <= F){
     const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * tb.S);
     tb.V.push(arr); tb.bytes += arr.byteLength;
-    for(let ti = 0; ti < LDP_NT; ti++) for(let p = 1; p < tb.S; p++){
-      let best = 0;
-      for(const act of (p > tb.GM ? ops : tb.acts)){ const q = ldpQM(tb, act, ti, p, Fc, smOf); if(q > best) best = q; }
-      arr[ti * tb.S + p] = Math.round(best * LDP_SCALE);
+    for(let ti = 0; ti < LDP_NT; ti++){
+      best.fill(0);
+      for(const act of tb.acts){
+        const row = act.rows[ti];
+        if(row.skip || row.c > Fc) continue;
+        const F2 = Fc-row.c, V2 = tb.V[F2];
+        const md = row.nti >= 0 && (row.nti+1) % 4 === 0, sm = md ? smOf(F2) : null;
+        const max = row.r ? tb.GM : tb.S-1;   // 超えている間は温度操作だけ
+        for(let p = 1; p <= max; p++){
+          const q = ldpQMRow(tb,row,V2,sm,md,p);
+          if(q > best[p]) best[p] = q;
+        }
+      }
+      for(let p = 1; p < tb.S; p++) arr[ti*tb.S+p] = Math.round(best[p]*LDP_SCALE);
     }
     cache.delete(Fc - 40);                            // 消費は多くても30ほどなので、古い層の前計算は捨てる
   }
@@ -1207,11 +1286,11 @@ function ldpTrim(keep){
   }
 }
 // 先に仕上げたマス(i 以外)の誤差の合計の分布 [P(0), P(1), …, P(th)]。超過したマスがあれば null
-function finishedErrDist(ms, i, th, i2){
+function finishedErrDist(ms, i, th, i2, i3){
   let dist = [1];
   for(let j = 0; j < ms.length; j++){
     const m = ms[j];
-    if(j === i || j === i2 || m.zoneHigh <= 0) continue;
+    if(j === i || j === i2 || j === i3 || m.zoneHigh <= 0) continue;
     if(m.current > m.zoneHigh) return null;
     const n = m.zoneHigh - m.zoneLow + 1;
     const p = (G.posts && G.posts[j] && G.posts[j].length === n) ? G.posts[j] : null;
@@ -1815,9 +1894,49 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //   groupBudget : 序中盤にまとめ打ちできるマスを残し、寄せに使う集中力を抑える(商材別。ITEM_PARAM_ADD の蛮災の鎌の上)。
 //   (2026-12-04、V5.40。先読み無し・乱数テープ・同じ局どうし。全179商材の確かめ: pairFinish 種18001・各500局 55.27% → 55.53%
 //    (386対621、z=7.41)/ jointFinish 種13201・各500局 55.92% → 57.63%(2971対4499、z=17.68)/ jointModori 種13701・各500局
-//    56.81% → 57.12%(775対1048、z=6.39。戻りの39商材だけが変わる)。5つ全部を入れた版と V5.33 の版を種30001・各1000局で比べて
+//    56.81% → 57.12%(775対1048、z=6.39。戻りの39商材だけが変わる)。5つ全部を入れた版と V5.32 の版(main の 7ef33c1)を種30001・各1000局で比べて
 //    55.0% → 57.3%(8328対12365、z=28.06)、z ≤ −2 の商材は無し。先読みの中の打ち手(IN_ROLLOUT)と必殺の間は、どれも使わない)
 //   ldpF / ldpFR : その計算で見る集中力の上限(既定 120 / 先読みの中 80)
+//   triFinish : 戻り以外で、残り3マスに使う集中力と誤差の配分を比較する(既定 1)。
+//   earlyError : 仕上げ済みの期待誤差から、残り3マス以上での1マスあたりの許容を見積もる(商材別。ITEM_PARAM_ADD のメタリオンスピア)。
+//   litWait : 点灯していないマスに通常で着地する手は、集中力に余裕があれば後回しにする(商材別。ITEM_PARAM_ADD のレーザーエッジ)。
+//   litRhythm : 威力会心率上昇で、残り3マス以上なら次の点灯と点灯マスへの安全な前進を評価する(既定 1)。
+//   (2026-12-04、V5.50。Codex の第4回。この3つは stratB0 の点数に足す形で、必殺の間は使わないが、先読みの中の打ち手でも使う。
+//    litRhythm は選ぶ種16201・対象2400局で z=4.66、種16301・全179商材×各500局で 1939対2769(z=12.10)。第4回を全部入れた版と第3回の版の
+//    全179商材: 種16901・各500局 58.38% → 59.26%(2069対2855、z=11.20)/ 種30001・各1000局 57.9% → 58.8%(4144対5762、z=16.26)。
+//    変わるのは威力会心率上昇の42商材と、メタリオンスピア・奇跡の鍛冶ハンマーだけ(ほかの135商材は種30001の全局で結果が同じ)。z ≤ −2 は無し)
+//   stageAim : 3〜4マス残りで遠いマスがあり、集中力が足りない時に、上下ねらい打ちを上下打ちに替える(商材別。ITEM_PARAM_ADD のレーザーエッジ)。
+//   (2026-12-04、V5.50。Codex の第3回。2つを入れた版と V5.40 の版の全179商材: 種15801・各500局 57.69% → 58.25%(2941対3449、z=6.36)/
+//    種30001・各1000局 57.3% → 57.9%(5929対6979、z=9.24。戻りの39商材は変わらない)。z ≤ −2 は超あまつゆのいと(種30001 で z=−2.04)
+//    だけで、種30002・2000局では 53.7% → 55.2%(107対137、z=1.92)だったので外さない。先読みの中の打ち手と必殺の間は使わない)
+//   adaptiveOpening : たたき変化の開幕の定跡で、1600℃(倍加)の最初の一打を、マス1 への熱風おろしの代わりに盤面から選ぶ
+//          (adaptiveDoubleOpening。商材別。ITEM_PARAM_ADD のネビュラスブレード・黒夜叉のよろい下。既定では使わない)。
+//   (2026-12-04、V5.50。Codex の第5回。この旗と魔衛隊士のグリーブの opening: 0 を入れた版と第4回の版の全179商材: 種17901・各500局
+//    58.97% → 59.16%(264対436、z=6.50)/ 種30001・各1000局 58.76% → 58.94%(551対871、z=8.49)。変わるのは3商材だけ(ほかの176商材は
+//    種30001の全局で結果が同じ)。z ≤ −2 は無し。必殺の間は使わないが、先読みの中の打ち手でも使う)
+//   finishBudget : 集中力変化で残り3マス以上の時、ねらい打ち系(会心の技)を打った後に、会心を外した場合(一番小さい値)に残る
+//          各マスの距離を詰める集中力(1マスあたり 14 + 距離30を超えた分の 1/4)が残るかを調べる(focusFinishFits)。残らない手は、
+//          2マス同時の本会心(pairSnipe)・会心ターンの狙い打ちには使わず、点数では本会心の重み(cap)を0にして、費用の 1/10 を引く
+//          (既定 1。ITEM_PARAM_ADD の機甲兵のこてだけ 0)。
+//   alignOpening : たたき変化の開幕(1600℃・全マスが手つかず・4マス以上)で、ゾーンに届かない打撃(ねらい打ち系・みだれ打ちは除く)を、
+//          次の一打まで仮に進めた前進の価値(打った後も距離が残るマスほど高く見て、費用と下がる温度で割る)で選ぶ(alignedOpening。
+//          adaptiveOpening・定跡より先に見る。商材別。ITEM_PARAM_ADD の鋼神のツメ・黒夜叉のかぶと・コスモスアーマー下)。
+//   (2026-12-05、V5.50。Codex の第7回。finishBudget は選ぶ種20001・集中力変化58商材×各400局で 857対983(z=2.94)、確かめの
+//    種20501・全179商材×各500局で 1106対1257(z=3.11)。2つを入れた版と第6回の版の全179商材: 種20201・各500局 59.83% → 60.07%
+//    (1386対1602、z=3.95)/ 種30001・各1000局 59.1% → 59.4%(2760対3257、z=6.41。集中力変化の平均 61.3 → 61.8%・未到達
+//    1515 → 524局)。変わるのは集中力変化の37商材と、たたき変化の3商材だけ(ほかの139商材は種30001の全局で結果が同じ)。
+//    z ≤ −2 は無し。必殺の間は使わないが、先読みの中の打ち手でも使う)
+//   returnGroupAccuracy : 戻りの地金で、打った後に戻りが起きない手(打った後の温度が200の倍数でない手)は、2マス以上を打つ技が通常で
+//          ゾーンに入る時の誤差を earlyErrorCost で見積もって点数から引く(既定 1。残り3マス以上で集中力の余りが12以上の時だけ。
+//          ゾーンを超えたマスがある間は使わない)。
+//   returnAccuracy : 同じ見積もりを、1マスだけを打つ技にも使う(商材別。ITEM_PARAM_ADD の奇跡の錬金ツボ)。
+//   guideProgress : 戻りの地金で残り3マス以上の時、遠いマスがあれば、近いマスにも当たるみだれ打ちの前進を割り引き
+//          (scatteredProgressCost)、残り距離で付ける優先を、ゾーンの下端に対する割合ではなく距離(160で頭打ち)で測る
+//          (商材別。ITEM_PARAM_ADD のプラチナフライパン)。
+//   (2026-12-05、V5.50。Codex の第6回。returnGroupAccuracy は選ぶ種19401・戻り39商材×各400局で 1054対1201(z=3.10)、確かめの
+//    種19501・全179商材×各500局で 1229対1533(z=5.78)。3つを入れた版と第5回の版の全179商材: 種19201・各500局 59.24% → 59.56%
+//    (1287対1574、z=5.37)/ 種30001・各1000局 58.9% → 59.1%(2685対3027、z=4.53。戻りの平均 53.1 → 54.0%)。変わるのは戻りの
+//    39商材だけ(ほかの140商材は種30001の全局で結果が同じ)。z ≤ −2 は無し。必殺の間は使わないが、先読みの中の打ち手でも使う)
 //   er   : 戻りの地金で、全マスがゾーンに入った後もやり直しの見込みを計算する(endRedo。1で使う。全商材・手動設定の既定。
 //          戻り以外の地金では何もしない)
 //   hsSetup : 必殺がチャージ済みの間、超4連打ちの形の4マスを詰めてから使う(hsDecide。1で使う。全商材・手動設定の既定)
@@ -1833,7 +1952,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, er:1, hsSetup:1,
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, finishBudget:1, returnGroupAccuracy:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
                  trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
@@ -2548,6 +2667,20 @@ function stratB(ms,f,t,P,cfg){
   const mv = stratB0(ms,f,t,P,cfg);
   // 既存の2マス総当たりは、候補を作る時だけ評価を続ける。新しい手は貪欲で返す手と比べる。
   const reference = RANK && TACTIC_CANDS.length ? TACTIC_CANDS[0] : mv;
+  if(P.stageAim > 0 && !IN_ROLLOUT && !HS){
+    const hit = stageAimMove(ms,f,t,cfg,mv);
+    if(hit){
+      if(RANK) TACTIC_CANDS.unshift({...hit,tactical:true});
+      else return hit;
+    }
+  }
+  if(P.triFinish > 0 && !IN_ROLLOUT && !HS){
+    const finish = triFinishMove(ms, f, t, P, cfg, reference);
+    if(finish){
+      if(RANK) TACTIC_CANDS.unshift({...finish,tactical:true});
+      else return finish;
+    }
+  }
   if(P.groupBudget > 0 && !IN_ROLLOUT && !HS){
     const group = groupBudgetMove(ms, f, t, cfg, mv);
     if(group){
@@ -2579,6 +2712,28 @@ function stratB(ms,f,t,P,cfg){
   }
   if(P.bop > 0 && !RANK){ const b = boostOpMove(mv, ms, f, t, P, cfg); if(b) return b; }
   return mv;
+}
+
+// 遠い相手には会心でも理想値が取れない上下ねらい打ちを、集中力が足りない時だけ安い上下打ちに替える。
+function stageAimMove(ms,f,t,cfg,mv){
+  if(!mv || mv.sk.id !== 'jouge_nerai' || mv.redo || mv.overP) return null;
+  const gaps = ms.map(m=>Math.max(0,m.zoneLow-m.current));
+  const open = gaps.filter(g=>g>0);
+  if(open.length<3 || open.length>4 || Math.max(...open)<100) return null;
+  const sk = SKILLS.find(x=>x.id==='jouge');
+  if(!sk || lvOf(sk)>cfg.level || mv.tg.some(i=>gaps[i]===0)) return null;
+  let unreachable = false;
+  for(const i of mv.tg){
+    const rolls=rollsForMass(sk,t,cfg.trait,i);
+    if(!rolls || ms[i].current+rolls[rolls.length-1]>ms[i].zoneHigh) return null;
+    if(gaps[i]>2*rolls[rolls.length-1]) unreachable=true;
+    gaps[i]=Math.max(0,gaps[i]-rolls[Math.floor(rolls.length/2)]);
+  }
+  if(!unreachable) return null;
+  const reserve = gaps.reduce((sum,g)=>sum+(g>0 ? 20+Math.max(0,g-40)/6 : 0),0);
+  const c=actualCostOf(sk,t,cfg.trait);
+  if(f-mv.c>=reserve || c>=mv.c) return null;
+  return {sk,tg:mv.tg,c,nt:mv.nt,overP:0};
 }
 
 // 遠いマスを詰める費用を、同時に打てる形ごとに見積もる。
@@ -2762,6 +2917,163 @@ function allocatedFinish(ms, f, t, cfg, current){
   return best;
 }
 
+// 1打で仕上がった時の誤差と、まだ届かない時の距離を分ける。
+function finishHitDist(m, r, k, cr){
+  const post = redoPost(k, m), width = m.zoneHigh - m.zoneLow + 1;
+  const done = new Array(MAX_ERR + 1).fill(0), pending = new Map();
+  const dist = { done, pending };
+  if(!r){ pending.set(m.zoneLow - m.current, 1); return dist; }
+  for(let u = 0; u < width; u++){
+    const ideal = m.zoneLow + u;
+    const w = (post ? post[u] : 1 / width) / r.length;
+    if(w <= 0) continue;
+    for(const roll of r){
+      const land = m.current + roll, crit = Math.min(m.current + 2 * roll, ideal);
+      if(land >= m.zoneLow && land <= m.zoneHigh) done[massError(land, ideal, m.zoneLow, m.zoneHigh)] += w * (1 - cr);
+      if(land < m.zoneLow){
+        const gap = m.zoneLow - land;
+        pending.set(gap, (pending.get(gap) || 0) + w * (1 - cr));
+      }
+      if(crit >= m.zoneLow) done[ideal - crit] += w * cr;
+      else {
+        const gap = m.zoneLow - crit;
+        pending.set(gap, (pending.get(gap) || 0) + w * cr);
+      }
+    }
+  }
+  return dist;
+}
+
+// 3マス残り。打撃後にまだ残るマスの組ごとに集中力を分け、誤差の合計を比べる。
+// その先からの同時打ちと温度の取り合いは省き、各マスを同じ温度から仕上げるとみなす。
+function triFinishMove(ms, f, t, P, cfg, current){
+  if(cfg.trait === 'modori') return null;
+  if(!current || !P.lastDP || f < 12 || t < 50 || t > LDP_TMAX || t % 50 || isStartState()) return null;
+  const open = [];
+  for(let i = 0; i < ms.length; i++){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    if(m.current > m.zoneHigh || gap > 80) return null;
+    if(gap > 0) open.push(i);
+  }
+  if(open.length !== 3) return null;
+  const th = SUCCESS_THRESHOLD, dist = finishedErrDist(ms, open[0], th, open[1], open[2]);
+  const budget = [];
+  let acc = 0;
+  for(let e = 0; e <= th; e++){ acc += dist[e] || 0; budget.push(acc); }
+  if(acc < 1e-6) return null;
+  const limit = Math.min(f, P.ldpF || 120, 90);
+  let errMax = Math.min(MAX_ERR, th);
+  while(errMax > 0 && !budget[th-errMax]) errMax--;
+
+  const misses = open.map(() => new Map());
+  const tables = open.map(() => []);
+  let usedTable = false;
+  const outcome = (j, mv) => {
+    const i = open[j], m = ms[i];
+    const sk = mv.tg.includes(i) ? mv.sk : null;
+    const key = sk ? sk.id : '';
+    if(misses[j].has(key)) return misses[j].get(key);
+    const rolls = sk ? rollsForMass(sk,t,cfg.trait,i) : null;
+    const cr = sk ? critForMass(sk,cfg,t,i) : 0;
+    const hit = finishHitDist(m,rolls,i,cr);
+    const out = { ...hit, j, future: [], settled: hit.done.some(v => v > 0) };
+    misses[j].set(key,out);
+    return out;
+  };
+  const future = (out, ti, left) => {
+    const grid = out.future[ti] || (out.future[ti] = []);
+    if(grid[left]) return grid[left];
+    const list = tables[out.j], m = ms[open[out.j]], pdf = [];
+    let prev = 0;
+    for(let e = 0; e <= errMax; e++){
+      const tb = list[e] || (list[e] = ldpTable(m.zoneLow,m.zoneHigh,e,cfg));
+      ldpEnsure(tb,left);
+      usedTable = true;
+      const row = tb.V[left];
+      let cdf = 0;
+      for(const [gap,p] of out.pending) cdf += p * row[ldpIdx(ti,gap)] * LDP_INV;
+      cdf = Math.max(prev,cdf);
+      pdf.push(cdf-prev);
+      prev = cdf;
+    }
+    grid[left] = pdf;
+    return pdf;
+  };
+  // 先に2マスの誤差が決まった場合の成功率を、3マス目の分布ごとに使い回す。
+  const remainder = new Map();
+  const success = (a,b,c) => {
+    let rate = remainder.get(c);
+    if(!rate){
+      rate = new Float64Array(th+1);
+      for(let e = 0; e <= th; e++){
+        let v = 0;
+        for(let k = 0; k <= errMax && k <= e; k++) v += c[k] * budget[e-k];
+        rate[e] = v;
+      }
+      remainder.set(c,rate);
+    }
+    let q = 0;
+    for(let i = 0; i <= errMax; i++){
+      if(!a[i]) continue;
+      for(let j = 0; j <= errMax && i+j <= th; j++){
+        if(b[j]) q += a[i]*b[j]*rate[th-i-j];
+      }
+    }
+    return q;
+  };
+  const score = mv => {
+    if(mv.sk.random || mv.nt < 50 || mv.nt > LDP_TMAX || (!mv.sk.key && undoesPrev(mv.sk,cfg))) return -1;
+    const hits = open.map((_,j) => outcome(j,mv));
+    const F = Math.min(f-mv.c,limit), ti = mv.nt/50-1;
+    let q = 0;
+    for(let mask = 0; mask < 8; mask++){
+      const pending = [], pdf = [];
+      let valid = true;
+      for(let j = 0; j < 3; j++){
+        const x = hits[j];
+        if(mask & (1<<j)){
+          if(!x.pending.size){ valid = false; break; }
+          pending.push(j);
+        }else{
+          if(!x.settled){ valid = false; break; }
+          pdf[j] = x.done;
+        }
+      }
+      if(!valid) continue;
+      let best = 0;
+      const split = (index,left) => {
+        if(index === pending.length){ best = Math.max(best,success(pdf[0],pdf[1],pdf[2])); return; }
+        const j = pending[index], rest = pending.length-index-1;
+        if(!rest){
+          pdf[j] = future(hits[j],ti,left);
+          split(index+1,0);
+          return;
+        }
+        for(let share = 3; share <= left-3*rest; share += pending.length === 3 ? 8 : 4){
+          pdf[j] = future(hits[j],ti,share);
+          split(index+1,left-share);
+        }
+      };
+      if(F >= 3*pending.length) split(0,F);
+      q += best;
+    }
+    return q;
+  };
+  const old = score(current);
+  let best = null, top = old < 0 ? 0.95 : old + 0.018;
+  const seen = new Set();
+  for(const mv of moves(ms,f,t,cfg)){
+    if(mv.sk.random || mv.overP > 0) continue;
+    const key = [mv.sk.key,mv.sk.crit,mv.c,mv.nt,mv.tg.join(',')].join('|');
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const q = score(mv);
+    if(q > top){ best = mv; top = q; }
+  }
+  if(usedTable) ldpTrim([]);
+  return best;
+}
+
 // 残り2マスのうち必ず1マス以上が入る手を比べる。打ったマスの誤差分布と、
 // 残り1マスの総当たりを、消費後の集中力と温度でつなぐ。
 // jointFinish では、2マスとも残る結果にも集中力を配分して評価する。
@@ -2817,29 +3129,8 @@ function pairFinishMove(ms, f, t, P, cfg, current){
       const { m, r, k, cr } = x;
       const key = hitCache && (k + '|' + (r ? mv.sk.id : ''));
       if(hitCache?.has(key)) return hitCache.get(key);
-      const post = redoPost(k, m), width = m.zoneHigh - m.zoneLow + 1;
-      const done = new Array(MAX_ERR + 1).fill(0), pending = new Map();
-      const dist = { done, pending };
+      const dist = finishHitDist(m,r,k,cr);
       if(hitCache) hitCache.set(key,dist);
-      if(!r){ pending.set(x.gap, 1); return dist; }
-      for(let u = 0; u < width; u++){
-        const ideal = m.zoneLow + u;
-        const w = (post ? post[u] : 1 / width) / r.length;
-        if(w <= 0) continue;
-        for(const roll of r){
-          const land = m.current + roll, crit = Math.min(m.current + 2 * roll, ideal);
-          if(land >= m.zoneLow && land <= m.zoneHigh) done[massError(land, ideal, m.zoneLow, m.zoneHigh)] += w * (1 - cr);
-          if(land < m.zoneLow){
-            const gap = m.zoneLow - land;
-            pending.set(gap, (pending.get(gap) || 0) + w * (1 - cr));
-          }
-          if(crit >= m.zoneLow) done[ideal - crit] += w * cr;
-          else {
-            const gap = m.zoneLow - crit;
-            pending.set(gap, (pending.get(gap) || 0) + w * cr);
-          }
-        }
-      }
       return dist;
     };
     const da = error(a), db = error(b);
@@ -2917,6 +3208,145 @@ function pairFinishMove(ms, f, t, P, cfg, current){
   return best;
 }
 
+// まだ他のマスを打てる段階では、通常打で誤差が確定するリスクを比べる。
+function earlyErrorCost(ms, x, t, cfg, share){
+  let loss = 0;
+  for(const i of x.tg){
+    const m = ms[i], gap = m.zoneLow - m.current;
+    const rolls = rollsForMass(x.sk, t, cfg.trait, i);
+    if(!rolls || gap <= 0 || rolls[rolls.length - 1] < gap) continue;
+    const post = redoPost(i, m);
+    const width = m.zoneHigh - m.zoneLow + 1;
+    let error = 0;
+    for(const roll of rolls){
+      const land = m.current + roll;
+      if(land < m.zoneLow) continue;
+      for(let u = 0; u < width; u++){
+        const excess = massError(land, m.zoneLow + u, m.zoneLow, m.zoneHigh) - share;
+        if(excess > 0) error += (post ? post[u] : 1 / width) * excess;
+      }
+    }
+    loss += (1 - critForMass(x.sk, cfg, t, i)) * error / rolls.length;
+  }
+  return loss;
+}
+
+// 点灯している時は、遠いマスでも威力2倍を安全に使えるなら前進に使う。
+function litRhythmValue(ms, x, t, cfg){
+  const i = litMassIndex;
+  if(i === null) return x.nt % 200 === 0 ? 2 : 0;
+  if(!x.tg.includes(i)) return 0;
+  const m = ms[i], gap = m.zoneLow - m.current;
+  const rolls = rollsForMass(x.sk, t, cfg.trait, i);
+  if(!rolls || gap <= 0 || x.overP) return 0;
+  const middle = rolls[Math.floor(rolls.length / 2)];
+  return 2 * Math.min(1, middle / gap);
+}
+
+// 点灯していないマスで通常打が先にゾーンへ入る手を後回しにする。
+function unlitFinishCost(ms, x, t, cfg){
+  let cost = 0;
+  for(const i of x.tg){
+    if(i === litMassIndex) continue;
+    const gap = ms[i].zoneLow - ms[i].current;
+    const r = rollsForMass(x.sk, t, cfg.trait, i);
+    if(!r || gap <= 0 || r[r.length - 1] < gap) continue;
+    let n = 0;
+    for(const roll of r) if(roll >= gap) n++;
+    cost += 4 * (1 - critForMass(x.sk, cfg, t, i)) * n / r.length;
+  }
+  return cost;
+}
+
+// たたき変化の開幕の定跡(tatakiOpening)で、1600℃(倍加)の最初の一打を、マス1(左上)への熱風おろしの代わりに盤面から選ぶ
+// (商材別の adaptiveOpening。V5.50 の第5回)。候補は熱風おろしと超4連打ち。超4連打ちの形から漏れやすく、遠いマスを打つ手ほど、
+// また集中力と温度の減りが少ない手ほど高く見る。一打でゾーンに届きうるマスを含む手は値を 0 にする。
+// 盤面は商材ごとに決まっているので、選ぶ手も商材ごとに決まる(ネビュラスブレード・黒夜叉のよろい下は、下の4マスへの超4連打ち)。
+function adaptiveDoubleOpening(ms, f, t, cfg){
+  if(t !== 1600 || !ms.every(m=>m.current===0)) return null;
+  const candidates = moves(ms,f,t,cfg);
+  const groupCounts = ms.map(() => 0);
+  for(const mv of candidates){
+    if(mv.sk.id !== 'chouyonren' || mv.overP) continue;
+    for(const i of mv.tg) groupCounts[i]++;
+  }
+  let best = null, score = -1;
+  for(const mv of candidates){
+    if(mv.overP || (mv.sk.id !== 'reppuu' && mv.sk.id !== 'chouyonren')) continue;
+    const rolls = getRollCandidates(mv.sk,t,cfg.trait,false);
+    const advance = rolls[Math.floor(rolls.length/2)];
+    // 複数打ちから漏れているうえ遠いマスを、安い熱風で先に詰める。
+    let value=0;
+    for(const i of mv.tg){
+      const m = ms[i];
+      if(m.zoneLow<=rolls[rolls.length-1]){value=0;break;}
+      value += advance * (1+Math.max(0,m.zoneLow-advance)/m.zoneLow) / (1+groupCounts[i]);
+    }
+    const v = value / (mv.c + (t-mv.nt)/25);
+    if(v > score){ score=v; best=mv; }
+  }
+  return best;
+}
+
+// みだれ打ちは近いマスにも当たる。遠いマスが残る間は、その分を寄せの効率から引く。
+function scatteredProgressCost(ms, x, t, cfg){
+  const r=getRollCandidates(x.sk,t,cfg.trait,false);
+  const near=3*r[r.length-1];
+  if(!x.tg.some(i=>ms[i].zoneLow-ms[i].current>=2*near)) return 0;
+  let lost=0;
+  for(const i of x.tg){
+    const gap=ms[i].zoneLow-ms[i].current;
+    if(gap>0 && gap<near) lost+=(1-gap/near)*r[Math.floor(r.length/2)];
+  }
+  return lost*MIDARE_HITS/x.tg.length;
+}
+
+// 最初の倍加で、安全に寄せる打撃を一手進めた後の打撃まで評価する。
+function alignedOpening(ms,f,t,cfg){
+  if(t!==1600 || !ms.every(m=>m.current===0) || ms.filter(m=>m.zoneLow>0).length<4) return null;
+  const { hits }=groupBudgetPlan(ms,cfg);
+  const gaps=ms.map(m=>m.zoneLow);
+  const assess=(mv,ds,temp,focus)=>{
+    const nt=temp+mv.sk.tempDelta, c=actualCostOf(mv.sk,temp,cfg.trait);
+    if(c>focus) return null;
+    const r=getRollCandidates(mv.sk,temp,cfg.trait,false);
+    if(!mv.tg.every(i=>ds[i]>r[r.length-1])) return null;
+    const left=ds.slice(), step=r[Math.floor(r.length/2)];
+    let total=0;
+    for(const i of mv.tg){
+      left[i]-=step;
+      total+=step*(1+Math.min(1,left[i]/140));
+    }
+    return {sk:mv.sk,tg:mv.tg,nt,c,left,value:total/(c+(temp-nt)/30),overP:0};
+  };
+  const initial=hits.map(x=>assess(x,gaps,t,f)).filter(Boolean).sort((a,b)=>b.value-a.value).slice(0,6);
+  let best=null, top=0;
+  for(const x of initial){
+    let after=0;
+    for(const hit of hits){
+      const next=assess(hit,x.left,x.nt,f-x.c);
+      if(next && next.value>after) after=next.value;
+    }
+    if(x.value+after>top){best=x;top=x.value+after;}
+  }
+  return best ? {sk:best.sk,tg:best.tg,nt:best.nt,c:best.c,overP:0} : null;
+}
+
+// 会心を外した場合にも、遠いマスを詰める分の集中力が残るかを調べる。
+function focusFinishFits(ms, f, t, cfg, x){
+  const pending=ms.filter(m=>m.current<m.zoneLow);
+  if(pending.length<3) return true;
+  let cost=0;
+  for(let i=0;i<ms.length;i++){
+    const m=ms[i], gap=m.zoneLow-m.current;
+    if(gap<=0) continue;
+    const r=x.tg.includes(i) ? rollsForMass(x.sk,t,cfg.trait,i) : null;
+    const left=gap-(r ? r[0] : 0);
+    if(left>0) cost+=14+Math.max(0,left-30)/4;
+  }
+  return f-x.c>=cost;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -2952,7 +3382,7 @@ function stratB0(ms,f,t,P,cfg){
   // ---- 2マス同時の本会心を最優先 ----
   if(P.pairSnipe > 0){
     const ps = pairSnipe(ms, f, t, cfg, P);
-    if(ps) return ps;
+    if(ps && (!P.finishBudget || cfg.trait!=='shuchu' || HS || focusFinishFits(ms,f,t,cfg,ps))) return ps;
   }
 
   // ---- 会心ターンは本会心の回収に使う ----
@@ -2992,6 +3422,7 @@ function stratB0(ms,f,t,P,cfg){
         for(let j = 0; j < ms.length; j++){ if(tg.includes(j)) continue; const d = ms[j].zoneLow - ms[j].current; if(d > 0) ra += d; }
         if(f - x.c < ra / P.boostEff) continue;
       }
+      if(P.finishBudget && cfg.trait==='shuchu' && !HS && !focusFinishFits(ms,f,t,cfg,x)) continue;
       const cr = tg.reduce((a,i)=>a+critForMass(x.sk, cfg, t, i), 0) / tg.length;
       const v = sum * cr / x.c;
       if(v > bV){ bV = v; bA = x; }
@@ -3040,7 +3471,9 @@ function stratB0(ms,f,t,P,cfg){
 
   // ---- たたき変化の開幕定跡 ----
   if(P.opening > 0 && cfg.trait === 'tataki'){
-    const open = tatakiOpening(ms, f, t, cfg);
+    const adaptive = P.adaptiveOpening > 0 && !HS ? adaptiveDoubleOpening(ms, f, t, cfg) : null;
+    const aligned = P.alignOpening > 0 && !HS ? alignedOpening(ms, f, t, cfg) : null;
+    const open = aligned || adaptive || tatakiOpening(ms, f, t, cfg);
     if(open) return open;
   }
 
@@ -3159,6 +3592,30 @@ function stratB0(ms,f,t,P,cfg){
   const spare = f - reserve;          // 会心狙いに使える余剰
   const tight = spare < 0;            // 到達すら危うい
 
+  // 残り2マス以下は仕上げの打ち方に任せる。
+  const rhythmEnabled = (P.litRhythm > 0 || P.litWait > 0) && cfg.trait === 'kaishin';
+  // 戻りが起きない手で通常着地する時だけ、途中の誤差を評価する。
+  const singleReturnAccuracy = P.returnAccuracy > 0;
+  const returnAccuracy = (singleReturnAccuracy || P.returnGroupAccuracy > 0) &&
+    cfg.trait === 'modori' && !ms.some(m=>m.current>m.zoneHigh);
+  const earlyErrorEnabled = ((P.earlyError > 0 && cfg.trait !== 'modori') || returnAccuracy) && spare >= 12;
+  const open = !HS && (rhythmEnabled || earlyErrorEnabled) ?
+    ms.filter(m => m.current < m.zoneLow).length : 0;
+  const useLitRhythm = rhythmEnabled && open >= 3;
+  const useEarlyError = earlyErrorEnabled && open >= 3;
+  const useLitWait = P.litWait > 0 && useLitRhythm && spare >= 12;
+  let share = 0;
+  if(useEarlyError){
+    let used = 0;
+    for(let i = 0; i < ms.length; i++){
+      const m = ms[i];
+      if(m.zoneHigh > 0 && m.current >= m.zoneLow) used += massExpErr(i, m);
+    }
+    share = Math.max(0, SUCCESS_THRESHOLD - used) / open;
+  }
+
+  const guideProgress = P.guideProgress > 0 && !HS && cfg.trait === 'modori' &&
+    ms.filter(m=>m.current<m.zoneLow).length>=3;
   let best=null,bs=-1;
   for(const x of mv){
     if(x.sk.masses===0){
@@ -3173,6 +3630,7 @@ function stratB0(ms,f,t,P,cfg){
       // みだれ打ち: どこに当たるか分からないので、会心で仕留める価値や本会心の加点は見ず、
       // 前進の期待値・残り距離・超過の確率だけで測る
       let advM = x.advE;
+      if(guideProgress) advM -= scatteredProgressCost(ms,x,t,cfg);
       if(P.mdc && cfg.trait === 'modori') advM -= P.mdc * modoriLossAfter(ms, x, t, cfg);
       const effM = x.c + (P.tcost || 0) * Math.max(0, -x.sk.tempDelta);
       const sc = (advM / effM) * P.adv * (P.midareW === undefined ? 1 : P.midareW)
@@ -3193,7 +3651,8 @@ function stratB0(ms,f,t,P,cfg){
       // 多マス技の対象になりにくいマスは最後に取り残され、
       // 低温・低集中力で処理する羽目になって誤差が膨らむ。
       // 残り距離が大きいマスほど優先して片付ける。
-      prio += (m.zoneLow-m.current)/Math.max(1,m.zoneLow);
+      const gap = m.zoneLow-m.current;
+      prio += guideProgress ? Math.min(1,gap/160) : gap/Math.max(1,m.zoneLow);
       // 会心が理想値を捉える確率。
       // 「会心の伸びが理想値を通過する」割合なので、これがそのまま
       // 本会心になる見込みを表す。ゾーンから遠ければ自然に0に近づく。
@@ -3232,7 +3691,9 @@ function stratB0(ms,f,t,P,cfg){
     const MIN_PER_MASS = (P.mpm === undefined ? 16 : P.mpm);
     const safeAfter = afterCost >= openAfter*MIN_PER_MASS;
     const affordable = safeAfter;
-    const capW = (tight||!safeAfter) ? 0 : P.cap;
+    const costPressure = P.finishBudget && cfg.trait==='shuchu' && !HS && x.sk.crit &&
+      !focusFinishFits(ms,f,t,cfg,x);
+    const capW = (tight||!safeAfter||costPressure) ? 0 : P.cap;
     // 前進効率は「集中力が足りない時にだけ」意味を持つ指標。
     // 余剰が大きい局面では、安くて伸びる技が本会心の価値を押し流してしまうため、
     // 余剰の大きさに応じて効率項の重みを落とす。
@@ -3554,8 +4015,12 @@ function stratB0(ms,f,t,P,cfg){
     // mdc: 戻りの地金で、打った後の温度が200の倍数になり戻りが未到達のマスに来る手は、
     // 戻る量(平均)を前進から差し引く。既定 0。
     if(P.mdc && cfg.trait === 'modori') adv -= P.mdc * modoriLossAfter(ms, x, t, cfg);
+    const estimateReturnError = !returnAccuracy || (x.nt%200!==0 && (singleReturnAccuracy || x.tg.length>1));
+    const earlyCost = useEarlyError && affordable && estimateReturnError ? earlyErrorCost(ms, x, t, cfg, share) : 0;
+    const rhythm = useLitRhythm ? litRhythmValue(ms, x, t, cfg) : 0;
+    const wait = useLitWait ? unlitFinishCost(ms, x, t, cfg) : 0;
     const score=cap*capW + (adv/effC)*advW + litR + landBonus + prio*P.pr + farBonus
-              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov;
+              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov + rhythm - 2*earlyCost - wait - (costPressure ? x.c/10 : 0);
     if(RANK) RANK.push({x, s:score});
     if(score>bs){bs=score;best=x;}
   }
