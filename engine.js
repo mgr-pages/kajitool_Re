@@ -511,6 +511,11 @@ const ITEM_PARAM_OF = {
 // プラチナ鍛冶ハンマー: 出典は「プラチナ鍛冶ハンマ」(ハンマーの表 HAMMERS の名前と同じ「プラチナ鍛冶ハンマー」に直す)。
 const CRAFT_NAME_FIX = { プラチナ鍛冶ハンマ: 'プラチナ鍛冶ハンマー' };
 const ITEM_PARAM_ADD = {
+  // 第7回。開幕の2手を見る案(種20121・各1500局で確かめた)。
+  鋼神のツメ: { alignOpening: 1 },
+  黒夜叉のかぶと: { alignOpening: 1 },
+  コスモスアーマー下: { alignOpening: 1 },
+
   // V5.50(第6回。2026-12-05): 戻りの地金。戻りの39商材の既定は returnGroupAccuracy(PARAMS の説明)。次の2商材の旗は、選ぶ種18901・
   //   戻り39商材×各400局と確かめの種の両方を通った。数字は 選ぶ種 / 確かめの種 / 種30001・1000局(第5回の版と同じ局どうし。
   //   既定の returnGroupAccuracy の分も含む)。
@@ -558,7 +563,8 @@ const ITEM_PARAM_ADD = {
   // mdc(戻る量を前進から引く)は V5.50(第4回)。選ぶ種16501・300局 59.0% → 67.3%(53対78、z=2.18)/ 確かめの種16821・1500局 57.1% → 60.6%
   // (306対358、z=2.02)/ 種17111・4000局 60.0% → 60.9%(806対842、z=0.89)/ 種30001・1000局 57.3% → 60.2%(205対234、z=1.38)
   奇跡の鍛冶ハンマー: { mdc: 1 },
-  機甲兵のこて: { effK: 2 },
+  // 種20201・500局で z=−2.00、種20211・2000局で z=−3.11 のため個別に外す。
+  機甲兵のこて: { effK: 2, finishBudget: 0 },
   ガナドールバンド: { heat: 4 },
   セレーネアックス: { heat: 0 },
   // 影星の短刀(短剣・2マス・許容誤差0): 2マス残りの総当たり(ldp2)。もう1マスに残す集中力は少なめ(ldp2R 0.1・ldp2C 25)。
@@ -1900,6 +1906,8 @@ function massError(current, ideal, zoneLow, zoneHigh){
 //   (2026-12-04、V5.50。Codex の第5回。この旗と魔衛隊士のグリーブの opening: 0 を入れた版と第4回の版の全179商材: 種17901・各500局
 //    58.97% → 59.16%(264対436、z=6.50)/ 種30001・各1000局 58.76% → 58.94%(551対871、z=8.49)。変わるのは3商材だけ(ほかの176商材は
 //    種30001の全局で結果が同じ)。z ≤ −2 は無し。必殺の間は使わないが、先読みの中の打ち手でも使う)
+//   alignOpening : 最初の倍加で次の寄せも比較して打撃を選ぶ(商材別)。
+//   finishBudget : 集中力変化で、会心を外した場合に残る距離の分も集中力を残す(既定 1)。
 //   returnGroupAccuracy : 戻りの地金で、打った後に戻りが起きない手(打った後の温度が200の倍数でない手)は、2マス以上を打つ技が通常で
 //          ゾーンに入る時の誤差を earlyErrorCost で見積もって点数から引く(既定 1。残り3マス以上で集中力の余りが12以上の時だけ。
 //          ゾーンを超えたマスがある間は使わない)。
@@ -1926,7 +1934,7 @@ function massError(current, ideal, zoneLow, zoneHigh){
    ※ 樹液=超かがやきの樹液(集中力変化) / いと=超あまつゆのいと(たたき変化) */
 const PARAMS = { cap:12, adv:0.75, land:3, heat:4, ov:4, pr:0.8, tmax:2200,
                  te:5, rush:0.6, save:25, turn:5, tatakiFit:1.5, boostPlan:1, center:3, opening:1, wideAim:2, pairSnipe:1, far:5, mpm:16, slack:1, effK:4, slackMax:2, saveCap:0.7, boostAim:0.7, boostRes:24, x2turn:10, aimNow:1, aimRes:2.2,
-                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, returnGroupAccuracy:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
+                 lastDP:1, lastDProll:1, pairFinish:1, jointFinish:1, jointModori:1, triFinish:1, finishBudget:1, returnGroupAccuracy:1, litRhythm:1, litWait:0, earlyError:0, er:1, hsSetup:1,
                  trapK:0.8, trapL:0.0067, trapR:0.65, trapG:160 };
 // 既定の重み。素材ごとの上書き(PRESETS の params)は applyThreshold が重ねる。
 const BASE_PARAMS = Object.freeze(Object.assign({}, PARAMS));
@@ -3275,6 +3283,52 @@ function scatteredProgressCost(ms, x, t, cfg){
   return lost*MIDARE_HITS/x.tg.length;
 }
 
+// 最初の倍加で、安全に寄せる打撃を一手進めた後の打撃まで評価する。
+function alignedOpening(ms,f,t,cfg){
+  if(t!==1600 || !ms.every(m=>m.current===0) || ms.filter(m=>m.zoneLow>0).length<4) return null;
+  const { hits }=groupBudgetPlan(ms,cfg);
+  const gaps=ms.map(m=>m.zoneLow);
+  const assess=(mv,ds,temp,focus)=>{
+    const nt=temp+mv.sk.tempDelta, c=actualCostOf(mv.sk,temp,cfg.trait);
+    if(c>focus) return null;
+    const r=getRollCandidates(mv.sk,temp,cfg.trait,false);
+    if(!mv.tg.every(i=>ds[i]>r[r.length-1])) return null;
+    const left=ds.slice(), step=r[Math.floor(r.length/2)];
+    let total=0;
+    for(const i of mv.tg){
+      left[i]-=step;
+      total+=step*(1+Math.min(1,left[i]/140));
+    }
+    return {sk:mv.sk,tg:mv.tg,nt,c,left,value:total/(c+(temp-nt)/30),overP:0};
+  };
+  const initial=hits.map(x=>assess(x,gaps,t,f)).filter(Boolean).sort((a,b)=>b.value-a.value).slice(0,6);
+  let best=null, top=0;
+  for(const x of initial){
+    let after=0;
+    for(const hit of hits){
+      const next=assess(hit,x.left,x.nt,f-x.c);
+      if(next && next.value>after) after=next.value;
+    }
+    if(x.value+after>top){best=x;top=x.value+after;}
+  }
+  return best ? {sk:best.sk,tg:best.tg,nt:best.nt,c:best.c,overP:0} : null;
+}
+
+// 会心を外した場合にも、遠いマスを詰める分の集中力が残るかを調べる。
+function focusFinishFits(ms, f, t, cfg, x){
+  const pending=ms.filter(m=>m.current<m.zoneLow);
+  if(pending.length<3) return true;
+  let cost=0;
+  for(let i=0;i<ms.length;i++){
+    const m=ms[i], gap=m.zoneLow-m.current;
+    if(gap<=0) continue;
+    const r=x.tg.includes(i) ? rollsForMass(x.sk,t,cfg.trait,i) : null;
+    const left=gap-(r ? r[0] : 0);
+    if(left>0) cost+=14+Math.max(0,left-30)/4;
+  }
+  return f-x.c>=cost;
+}
+
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -3310,7 +3364,7 @@ function stratB0(ms,f,t,P,cfg){
   // ---- 2マス同時の本会心を最優先 ----
   if(P.pairSnipe > 0){
     const ps = pairSnipe(ms, f, t, cfg, P);
-    if(ps) return ps;
+    if(ps && (!P.finishBudget || cfg.trait!=='shuchu' || HS || focusFinishFits(ms,f,t,cfg,ps))) return ps;
   }
 
   // ---- 会心ターンは本会心の回収に使う ----
@@ -3350,6 +3404,7 @@ function stratB0(ms,f,t,P,cfg){
         for(let j = 0; j < ms.length; j++){ if(tg.includes(j)) continue; const d = ms[j].zoneLow - ms[j].current; if(d > 0) ra += d; }
         if(f - x.c < ra / P.boostEff) continue;
       }
+      if(P.finishBudget && cfg.trait==='shuchu' && !HS && !focusFinishFits(ms,f,t,cfg,x)) continue;
       const cr = tg.reduce((a,i)=>a+critForMass(x.sk, cfg, t, i), 0) / tg.length;
       const v = sum * cr / x.c;
       if(v > bV){ bV = v; bA = x; }
@@ -3399,7 +3454,8 @@ function stratB0(ms,f,t,P,cfg){
   // ---- たたき変化の開幕定跡 ----
   if(P.opening > 0 && cfg.trait === 'tataki'){
     const adaptive = P.adaptiveOpening > 0 && !HS ? adaptiveDoubleOpening(ms, f, t, cfg) : null;
-    const open = adaptive || tatakiOpening(ms, f, t, cfg);
+    const aligned = P.alignOpening > 0 && !HS ? alignedOpening(ms, f, t, cfg) : null;
+    const open = aligned || adaptive || tatakiOpening(ms, f, t, cfg);
     if(open) return open;
   }
 
@@ -3617,7 +3673,9 @@ function stratB0(ms,f,t,P,cfg){
     const MIN_PER_MASS = (P.mpm === undefined ? 16 : P.mpm);
     const safeAfter = afterCost >= openAfter*MIN_PER_MASS;
     const affordable = safeAfter;
-    const capW = (tight||!safeAfter) ? 0 : P.cap;
+    const costPressure = P.finishBudget && cfg.trait==='shuchu' && !HS && x.sk.crit &&
+      !focusFinishFits(ms,f,t,cfg,x);
+    const capW = (tight||!safeAfter||costPressure) ? 0 : P.cap;
     // 前進効率は「集中力が足りない時にだけ」意味を持つ指標。
     // 余剰が大きい局面では、安くて伸びる技が本会心の価値を押し流してしまうため、
     // 余剰の大きさに応じて効率項の重みを落とす。
@@ -3944,7 +4002,7 @@ function stratB0(ms,f,t,P,cfg){
     const rhythm = useLitRhythm ? litRhythmValue(ms, x, t, cfg) : 0;
     const wait = useLitWait ? unlitFinishCost(ms, x, t, cfg) : 0;
     const score=cap*capW + (adv/effC)*advW + litR + landBonus + prio*P.pr + farBonus
-              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov + rhythm - 2*earlyCost - wait;
+              + sureIn*(tight?3.0:1.0) + turnEff - (x.overP||0)*P.ov + rhythm - 2*earlyCost - wait - (costPressure ? x.c/10 : 0);
     if(RANK) RANK.push({x, s:score});
     if(score>bs){bs=score;best=x;}
   }
