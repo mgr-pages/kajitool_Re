@@ -54,6 +54,16 @@ for(const t of ['職人を選んでください', '「推奨手を計算」を�
                 'タップで選び直し'])
   nowhere(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `案内の文「${t}」が無い`);
 
+// 主ボタンを組み立てる関数の sub (プロパティ・代入)だけを調べる。
+const primary = {};
+for(const [file, name] of [['ui.js', 'primaryAction'], ['sew-ui.js', 'syncPrimary']]){
+  const body = code[file].match(new RegExp(`^function ${name}\\(\\)\\{([\\s\\S]*?)^\\}`, 'm'));
+  check(!!body, `${file}: 主ボタンの補足を点検する関数がある`);
+  primary[file] = body ? body[1] : '';
+}
+nowhere(/\bsub\s*[:=]\s*[^,;]*?(['"`])(?:推奨手を計算|結果の入力へ|結果を選ぶ)\1/,
+        '主ボタンの補足に押した後の案内(推奨手を計算・結果の入力へ・結果を選ぶ)が無い', primary);
+
 // 4. 鍛冶と裁縫で同じ部品・同じ作り(片方だけ直ってずれないように)
 for(const f of ['kaji.html', 'sew.html']){
   const s = page[f];
