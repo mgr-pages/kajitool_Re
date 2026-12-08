@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>アンケート - 職人アドバイザーV5.52</title>
+<title>アンケート - 職人アドバイザー</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=0b6ebc41">
+<link rel="stylesheet" href="style.css?v=540987d0">
 </head>
 <body>
 <main class="top survey">
@@ -21,42 +21,28 @@
   <form class="acc survey-form" id="survey-form" autocomplete="off">
     <fieldset class="survey-rating" data-rating="overall">
       <legend>全体の満足度</legend>
-      <div class="cand-row">
-        <button class="cand" type="button" data-star="1" aria-label="1つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="2" aria-label="2つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="3" aria-label="3つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="4" aria-label="4つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="5" aria-label="5つ星" aria-pressed="false">☆</button>
-      </div>
+      <div class="sr-head"><output class="sr-val" aria-live="polite">—</output><button type="button" class="sr-clear" hidden>消す</button></div>
+      <div class="sr-stars" role="radiogroup" aria-label="全体の満足度"><button type="button" role="radio" data-star="1" aria-label="1" aria-checked="false">★</button><button type="button" role="radio" data-star="2" aria-label="2" aria-checked="false">★</button><button type="button" role="radio" data-star="3" aria-label="3" aria-checked="false">★</button><button type="button" role="radio" data-star="4" aria-label="4" aria-checked="false">★</button><button type="button" role="radio" data-star="5" aria-label="5" aria-checked="false">★</button></div>
+      <div class="sr-ends" aria-hidden="true"><span>不満</span><span>満足</span></div>
     </fieldset>
     <fieldset class="survey-rating" data-rating="accuracy">
       <legend>推奨手の正確性</legend>
-      <div class="cand-row">
-        <button class="cand" type="button" data-star="1" aria-label="1つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="2" aria-label="2つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="3" aria-label="3つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="4" aria-label="4つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="5" aria-label="5つ星" aria-pressed="false">☆</button>
-      </div>
+      <div class="sr-head"><output class="sr-val" aria-live="polite">—</output><button type="button" class="sr-clear" hidden>消す</button></div>
+      <div class="sr-stars" role="radiogroup" aria-label="推奨手の正確性"><button type="button" role="radio" data-star="1" aria-label="1" aria-checked="false">★</button><button type="button" role="radio" data-star="2" aria-label="2" aria-checked="false">★</button><button type="button" role="radio" data-star="3" aria-label="3" aria-checked="false">★</button><button type="button" role="radio" data-star="4" aria-label="4" aria-checked="false">★</button><button type="button" role="radio" data-star="5" aria-label="5" aria-checked="false">★</button></div>
+      <div class="sr-ends" aria-hidden="true"><span>不満</span><span>満足</span></div>
     </fieldset>
     <fieldset class="survey-rating" data-rating="usability">
       <legend>使いやすさ</legend>
-      <div class="cand-row">
-        <button class="cand" type="button" data-star="1" aria-label="1つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="2" aria-label="2つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="3" aria-label="3つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="4" aria-label="4つ星" aria-pressed="false">☆</button>
-        <button class="cand" type="button" data-star="5" aria-label="5つ星" aria-pressed="false">☆</button>
-      </div>
+      <div class="sr-head"><output class="sr-val" aria-live="polite">—</output><button type="button" class="sr-clear" hidden>消す</button></div>
+      <div class="sr-stars" role="radiogroup" aria-label="使いやすさ"><button type="button" role="radio" data-star="1" aria-label="1" aria-checked="false">★</button><button type="button" role="radio" data-star="2" aria-label="2" aria-checked="false">★</button><button type="button" role="radio" data-star="3" aria-label="3" aria-checked="false">★</button><button type="button" role="radio" data-star="4" aria-label="4" aria-checked="false">★</button><button type="button" role="radio" data-star="5" aria-label="5" aria-checked="false">★</button></div>
+      <div class="sr-ends" aria-hidden="true"><span>不満</span><span>満足</span></div>
     </fieldset>
     <label for="survey-text">感想・要望</label>
     <textarea id="survey-text" name="text" maxlength="1000" rows="4"></textarea>
-    <label for="survey-name">名前 <small>空欄可</small></label>
-    <input id="survey-name" name="name" type="text" maxlength="100">
     <button type="submit" class="calc" id="survey-submit" disabled>送る</button>
   </form>
 </main>
-<script src="gamelog.js?v=0b6ebc41"></script>
-<script src="survey.js?v=0b6ebc41"></script>
+<script src="gamelog.js?v=540987d0"></script>
+<script src="survey.js?v=540987d0"></script>
 </body>
 </html>

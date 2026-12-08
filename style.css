@@ -516,8 +516,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 :root{
-  --css-ver:"0b6ebc41";
-  --workshop-art:url("woodland-workshops.webp?v=0b6ebc41");
+  --css-ver:"540987d0";
+  --workshop-art:url("woodland-workshops.webp?v=540987d0");
 }
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
@@ -693,8 +693,8 @@ button:disabled{cursor:default; box-shadow:none;}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=0b6ebc41") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=0b6ebc41") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=540987d0") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=540987d0") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -776,9 +776,9 @@ html:is(.pg-kaji,.pg-sew){
   min-height:100%;
   background:radial-gradient(ellipse at 50% 18%, #536b53, var(--room) 62%, var(--deep));
 }
-html.pg-kaji{--room-art:url("workshop-forge.webp?v=0b6ebc41");}
+html.pg-kaji{--room-art:url("workshop-forge.webp?v=540987d0");}
 html.pg-sew{
-  --room-art:url("workshop-sewing.webp?v=0b6ebc41");
+  --room-art:url("workshop-sewing.webp?v=540987d0");
   --bench:#4a385a; --bench-edge:#b39ac7; --plate:#ddc7e6;
 }
 :is(.pg-kaji,.pg-sew) .hdr{
@@ -1031,8 +1031,20 @@ html.pg-sew{
 .survey-form{display:grid; padding:16px; gap:8px;}
 .survey-rating{min-width:0; margin:0 0 8px; padding:0; border:0;}
 .survey-rating legend,.survey-form label{font-weight:700;}
-.survey-rating .cand-row{grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:5px;}
-.survey-rating .cand.cur{background:#f6dfc9;}
+/* アンケートの★: 箱にしないで1列につなぐ。選んだ所まで金色、残りは薄い灰色。両端に「不満」「満足」 */
+.survey-rating{display:grid; grid-template-columns:1fr auto; align-items:center; row-gap:2px;}
+.survey-rating legend{float:left; grid-column:1;}
+.sr-head{grid-column:2; grid-row:1; display:flex; align-items:center; gap:8px; height:28px;}
+.sr-val{font-weight:700; font-variant-numeric:tabular-nums; min-width:3.2em; text-align:right; color:var(--ink, #3b2a20);}
+.survey-form .sr-clear{font:inherit; font-size:12px; line-height:1; height:26px; min-height:0; min-width:0; width:auto; padding:0 10px; margin:0;
+  border-radius:999px; border:1px solid #cdb79b; background:#fffaf0; color:#6b5443; box-shadow:none; cursor:pointer;}
+.sr-stars{grid-column:1 / -1; display:flex; justify-content:space-between; max-width:300px;}
+.sr-stars button{flex:1 1 0; min-width:44px; min-height:48px; padding:0; border:0; background:none; cursor:pointer;
+  font-size:38px; line-height:1; color:#d9cdbb; transition:color .12s, transform .12s;}
+.sr-stars button.on{color:#e3a51f; text-shadow:0 1px 0 #a8730d;}
+.sr-stars button:active{transform:scale(.92);}
+.sr-stars button:focus-visible{outline:2px solid #467559; outline-offset:1px; border-radius:8px;}
+.sr-ends{grid-column:1 / -1; display:flex; justify-content:space-between; max-width:300px; font-size:11px; color:#7d6a58; padding:0 10px;}
 .survey-form :is(input,textarea){width:100%; margin:0 0 6px; padding:8px; background:var(--panel);
   border:1px solid var(--line); border-radius:var(--corner); color:var(--text); font:inherit;}
 .survey-form textarea{resize:vertical;}
