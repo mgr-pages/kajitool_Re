@@ -147,6 +147,30 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok((await txt('#padCand .cand-h')) === '当たらなかった' && (await txt('#padCand .cand')) === '12', 'みだれ打ちの後は「当たらなかった 12」の候補');
   await p.evaluate(() => closePad());
 
+  console.log('鍛冶: 別の手');
+  // 仕上げた後に保存された、打ち始める前の盤を開く。
+  await p.reload();
+  const otherBefore = await p.evaluate(() => ({ temp:G.temp, focus:G.focus, hist:G.hist.length }));
+  await p.click('#otherBtn');
+  const vertical = p.locator('#otherBody .oth-list button').filter({ hasText: /^上下打ち\s*消費 8$/ });
+  ok(await vertical.count() === 1 && (await vertical.locator('small').textContent()) === '消費 8',
+     '上下打ちは消費と一緒に一覧の1か所に出る');
+  await vertical.click();
+  ok((await txt('#otherTitle')) === '上下打ち', '技を選ぶと、その技のマス選択に進む');
+  ok(await p.evaluate(() => G.pending.length === 0 && !G.hist.length), 'マスを選ぶまで盤は進まない');
+  const anchor = p.locator('#otherBody .oth-grid button[data-cell-index]').first();
+  const target = Number(await anchor.getAttribute('data-cell-index'));
+  await anchor.click();
+  ok(!(await shown('#otherModal')) && await shown('#modal'), '起点を押すと、別の手を閉じて数値入力を開く');
+  ok(await p.evaluate(({ target, before }) => {
+    const hand = G.hist.at(-1), hits = [target, target + 2];
+    return G.hist.length === before.hist + 1 && hand.name === '上下打ち'
+      && hand.tg.join(',') === hits.join(',') && G.pending.join(',') === hits.join(',')
+      && G.temp === before.temp - 50 && G.focus === before.focus - 8
+      && hits.every(i => document.querySelector(`#board .cell[data-cell-index="${i}"]`).classList.contains('need'));
+  }, { target, before: otherBefore }), '上下打ちの2マス・温度・集中力が盤に反映される');
+  ok((await txt('#calcBtn .btn-main')) === '結果を入力', '主ボタンが「結果を入力」になる');
+
   /* ===== 鍛冶: 前の版の保存 ===== */
   console.log('鍛冶: 前の版の保存');
   const old = await p.evaluate(k => ({ temp: 850, focus: 150, level: 70, hammerId: 'miracle', star: 2, kotsu: false, trait: PRESETS[k].trait,
