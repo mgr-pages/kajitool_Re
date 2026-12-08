@@ -20,7 +20,19 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.route(/script\.google\.com/, r => r.abort());          // 記録は送らない
+  const surveys = [];
+  await ctx.route(/script\.google\.com/, async route => {
+    const request = route.request();
+    if(request.method() === 'POST'){
+      const body = request.postDataJSON();
+      if(body?.kind === 'survey'){
+        surveys.push(body);
+        await route.fulfill({ status: 200, body: 'ok' });
+        return;
+      }
+    }
+    await route.abort();
+  });
   const p = await ctx.newPage();
   p.on('dialog', d => { ok(false, 'ブラウザの確かめ・警告の画面が出た: ' + d.message()); d.dismiss(); });
   p.on('pageerror', e => ok(false, '画面のエラー: ' + e.message));
@@ -47,6 +59,38 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
     await p.click(`.pk-item[data-key="${key}"]`);
     await p.waitForTimeout(150);
   };
+
+  console.log('トップ: アンケート');
+  await go('index.html');
+  ok(await p.locator('#survey-dot').isVisible(), '未回答の端末に点が出る');
+  await p.click('#survey-link');
+  await p.keyboard.press('Tab');
+  ok(await p.locator('.hdr-home').evaluate(el => el === document.activeElement), 'Tab でトップへ戻るボタンを選べる');
+  await Promise.all([p.waitForURL(url => !url.pathname.endsWith('/survey.html')), p.keyboard.press('Escape')]);
+  ok(await p.locator('#survey-link').isVisible(), 'Esc でトップへ戻る');
+  await p.click('#survey-link');
+  ok(await dis('#survey-submit'), '空欄のままでは送れない');
+  ok(await p.inputValue('#survey-name') === '', '名前は空欄で開く');
+  await p.fill('#survey-name', '試験');
+  ok(await dis('#survey-submit'), '名前だけでは送れない');
+  await p.fill('#survey-name', '');
+  const star = '[data-rating="overall"] [data-star="4"]';
+  await p.click(star);
+  ok(await txt(star) === '★' && !await dis('#survey-submit'), '星を選ぶと塗られ、送れる');
+  await p.click(star);
+  ok(await txt(star) === '☆' && await dis('#survey-submit'), '同じ星を押すと選択が消える');
+  await p.click(star);
+  await p.fill('#survey-text', '試験の感想');
+  const delivered = p.waitForResponse(res => /script\.google\.com/.test(res.url()) && res.status() === 200);
+  await p.click('#survey-submit');
+  await delivered;
+  const device = await p.evaluate(() => localStorage.getItem('kajiAdvisorDeviceV1'));
+  const survey = surveys[0];
+  ok(survey?.kind === 'survey' && /^[0-9a-f]{16}$/.test(device) && survey.device === device
+    && survey.name === '' && survey.overall === 4 && survey.accuracy === null && survey.usability === null
+    && survey.text === '試験の感想', '送り先に星・感想・端末番号・空の名前が届く');
+  ok(await p.locator('#survey-link').isVisible() && !await p.locator('#survey-dot').isVisible(),
+    '回答後はトップへ戻り、入口が残って点が消える');
 
   /* ===== 鍛冶: 初めての人 ===== */
   console.log('鍛冶: 初めての人');
