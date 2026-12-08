@@ -86,7 +86,9 @@ function openCraftSheet(id){
   if(sheet.classList.contains('show')) return;
   craftSheetOpeners.set(sheet, document.activeElement);
   sheet.classList.add('show');
-  sheet.querySelector('.pad-close, [data-sheet-close]')?.focus({ preventScroll:true });
+  const pad = sheet.querySelector('.pad');
+  pad.tabIndex = -1;
+  pad.focus({ preventScroll:true });
 }
 
 function closeCraftSheet(id){
