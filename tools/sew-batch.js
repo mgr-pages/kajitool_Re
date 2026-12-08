@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    裁縫の試験を、共通の並べ方(tools/pool.js)で回す。打ち比べ(sew-ab.js・sew-mc.js)と、その場で書く試験の両方で使う。
    レシピごとの局を何局かずつの仕事に分け、重い順にコアの数の子プロセスで回す。局の結果は種(種の始め + 局の番号)だけで

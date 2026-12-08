@@ -1,0 +1,16 @@
+{
+  "language": "japanese",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/ja-only.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

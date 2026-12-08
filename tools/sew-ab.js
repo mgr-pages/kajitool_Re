@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* さいほうの推奨手(sew-ai.js)の設定を、同じ種で打ち比べる(作業用)。
    使い方: node tools/sew-ab.js '<設定Aの JSON>' '<設定Bの JSON か、その配列>' [局数] [レシピ名,…|all|代表] [種の始め] [針]
      例: node tools/sew-ab.js '{"lockSlack":null}' '{}' 400 代表

@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 // 初めての人・打っている途中の人・前の版から来た人の流れを、ブラウザで通して確かめる(鍛冶と裁縫の両方)。
 // 画面の決まり(docs/画面の決まり.md)の「流れ」を、変更のたびに機械で確かめるための試験。
 //   使い方: npx http-server -p 8123 -c-1 -s . を別に動かしてから  node tools/first-run.js [URL の頭]
