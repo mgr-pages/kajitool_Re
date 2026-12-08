@@ -21,6 +21,10 @@
   };
   put('st-kaji', kOn, '打ちかけ', kaji && kaji.name);
   put('st-sew', sOn, '縫いかけ', sew && sew.recipeName);
+  const dot = document.getElementById('survey-dot');
+  function showSurveyDot(){ dot.hidden = !!rd('appSurveyV1')?.answeredAt; }
+  showSurveyDot();
+  window.addEventListener('pageshow', showSurveyDot);
   const el = document.getElementById('v-ver');
   if(el){
     const me = document.querySelector('script[src^="top.js"]');

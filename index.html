@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- 版はここが元。kaji.html・sew.html の版は tools/stamp.py がここから書き写す -->
-<title>職人アドバイザーV5.51</title>
+<!-- 版はここが元。kaji.html・sew.html・survey.html の版は tools/stamp.py がここから書き写す -->
+<title>職人アドバイザーV5.52</title>
 <!-- アプリのアイコン。PNG は icon.svg から node tools/make-icons.js で作る -->
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=c22bdfbb">
+<link rel="stylesheet" href="style.css?v=0b6ebc41">
 </head>
 <body>
 
@@ -59,9 +59,23 @@
     </a>
   </nav>
 
+  <a class="cand top-survey" id="survey-link" href="survey.html">アンケート<span id="survey-dot" aria-hidden="true" hidden></span></a>
   <div class="ver top-ver" id="v-ver"></div>
 </main>
 
-<script src="top.js?v=c22bdfbb"></script>
+<script src="top.js?v=0b6ebc41"></script>
+<template id="survey-retry"><script src="gamelog.js?v=0b6ebc41"></script></template>
+<script>
+  window.addEventListener('pageshow', () => {
+    try{
+      if(!JSON.parse(localStorage.getItem('appSurveyQueueV1'))?.length) return;
+    }catch(e){ return; }
+    if(typeof GameLog !== 'undefined'){ GameLog.flush(); return; }
+    const script = document.createElement('script');
+    script.src = document.getElementById('survey-retry').content.querySelector('script').src;
+    script.onload = () => GameLog.flush();
+    document.head.append(script);
+  });
+</script>
 </body>
 </html>

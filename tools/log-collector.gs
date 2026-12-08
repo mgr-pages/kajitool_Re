@@ -13,7 +13,7 @@
      5. 表示された URL(…/exec)を gamelog.js の GLOG_ENDPOINT に入れる
    1局ごとに「記録」シートへ1行を足す。手順の細かい中身は最後の列に JSON で入れる。
    doPost はアプリから送られた時に動く。エディタから doPost を直接実行しても、送られた中身が無いので何も書かない(ログに知らせを出す)。
-   名前が _ で終わる関数は内部用(エディタの[実行]の一覧に出ない)。エディタから実行するのは testPost と updateCritSheet。
+   名前が _ で終わる関数は内部用(エディタの[実行]の一覧に出ない)。エディタから実行するのは testPost、testSurvey と updateCritSheet。
    会心率の集計(下の「会心率の集計」):
      ・スプレッドシートのメニュー [鍛冶アドバイザー] → [会心の集計を更新] で「会心の集計」シートを書き直す。
      ・同じ URL を GET で開くと、集計の数字だけを JSON で返す(端末の番号・手順などは返さない)。
@@ -41,6 +41,33 @@ function sewRow_(d){
           d.started, d.finished, JSON.stringify({ steps }), (d.env || {}).browser || '', (d.env || {}).os || ''];
 }
 
+const SURVEY_SHEET = 'アンケート';
+const SURVEY_HEAD = ['受け取った日時', '記録の番号', '端末の番号(匿名)', '版', '名前',
+                     '全体の満足度', '推奨手の正確性', '使いやすさ', '感想・要望', '送った日時', 'ブラウザ', 'OS'];
+
+function surveyText_(value, max){
+  const text = typeof value === 'string' ? value.trim().slice(0, max) : '';
+  return /^[=+@-]/.test(text) ? "'" + text : text;
+}
+
+// doPost のロック内で書く。同じ回答を送り直した時は行を増やさない。
+function appendSurvey_(ss, d){
+  let sh = ss.getSheetByName(SURVEY_SHEET);
+  if(!sh){
+    sh = ss.insertSheet(SURVEY_SHEET);
+    sh.appendRow(SURVEY_HEAD);
+    sh.setFrozenRows(1);
+  }
+  const id = surveyText_(d.id, 64);
+  const last = sh.getLastRow();
+  if(id && last > 1 && sh.getRange(2, 2, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext()) return;
+  const score = v => Number.isInteger(v) && v >= 1 && v <= 5 ? v : '';
+  const env = d.env || {};
+  sh.appendRow([new Date(), id, surveyText_(d.device, 64), surveyText_(d.version, 32),
+                surveyText_(d.name, 100) || '匿名', score(d.overall), score(d.accuracy), score(d.usability),
+                surveyText_(d.text, 1000), surveyText_(d.sent, 40), surveyText_(env.browser, 40), surveyText_(env.os, 40)]);
+}
+
 function doPost(e){
   // エディタの[実行]で doPost を選んで押すと、送られた中身(e)が無い。止まらずに、試す時は testPost を使うよう知らせる
   if(!e || !e.postData || !e.postData.contents){
@@ -52,6 +79,10 @@ function doPost(e){
   try{
     const d = JSON.parse(e.postData.contents);
     const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+    if(d.kind === 'survey'){
+      appendSurvey_(ss, d);
+      return ContentService.createTextOutput('ok');
+    }
     if(d.craft === 'sew'){
       let ws = ss.getSheetByName(SEW_SHEET);
       if(!ws){ ws = ss.insertSheet(SEW_SHEET); ws.appendRow(SEW_HEAD); ws.setFrozenRows(1); }
@@ -82,6 +113,14 @@ function testPost(){
                 hammer: 'light', star: 3, threshold: 7, outcome: '試験', reached: false,
                 final: { focus: 0, temp: 1000, masses: [0, 0, 0, 0, 0, 0] }, steps: [],
                 started: new Date().toISOString(), finished: new Date().toISOString(), zones: [] };
+  doPost({ postData: { contents: JSON.stringify(rec) } });
+}
+
+// エディタから実行すると「アンケート」シートに試験の行を1行書く。
+function testSurvey(){
+  const rec = { kind: 'survey', id: 'test-' + Utilities.getUuid(), device: 'test', version: 'test',
+                name: '', overall: 5, accuracy: 4, usability: null, text: '=試験',
+                env: { browser: 'Chrome', os: 'Linux' }, sent: new Date().toISOString() };
   doPost({ postData: { contents: JSON.stringify(rec) } });
 }
 
