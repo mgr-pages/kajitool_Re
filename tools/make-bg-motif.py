@@ -6,7 +6,7 @@
 # or input to AI systems without the copyright holder's permission. See LICENSE.
 """背景の柄(鍛冶の bg-motif.svg・裁縫の bg-motif-sew.svg)を作る。
 
-道具の線画とスライムを、位置・向き・大きさをばらけさせて 900×900 の1枚に散らす。
+道具の線画を、位置・向き・大きさをばらけさせて 900×900 の1枚に散らす。
 規則正しく並ぶと単調に見えるため。乱数の種は固定なので、何度作っても同じ絵になる。
 1枚を繰り返して敷くので、端にかかった絵は反対側にも描いて継ぎ目で途切れないようにする。
 
@@ -28,19 +28,11 @@ SYMBOLS = {
     'flame': (28, '''<path d="M0 26 C-18 26 -24 10 -16 -2 C-12 6 -6 6 -6 0 C-6 -12 2 -20 4 -28 C10 -16 22 -8 20 8 C19 20 10 26 0 26 Z"/>
       <path d="M0 20 C-7 20 -9 12 -5 7 C-2 11 2 10 2 5 C6 9 8 13 6 16 C5 19 3 20 0 20 Z"/>'''),
     'ingot': (27, '''<path d="M-26 9 L-18 -9 H18 L26 9 Z"/><path d="M-18 -9 L-12 -3 H12 L18 -9"/>'''),
-    # スライム: 利用者から提供されたフリー素材の絵(約2000×1600の座標)をなぞった線画。
-    # 0.056 倍に縮めるので、線の太さはその分だけ太く指定して他の絵と揃える。
-    'slime': (32, '''<g transform="scale(.056) translate(-975 -760)" stroke-width="%.1f">
-      <path d="M1010 240 C1045 240 1055 290 1065 330 C1085 420 1100 500 1140 560 C1200 620 1300 650 1360 670 C1480 730 1530 850 1525 940 C1520 1080 1400 1200 1250 1240 C1100 1280 850 1285 700 1250 C540 1215 430 1100 430 950 C430 820 540 720 650 660 C750 610 840 580 890 520 C930 470 955 380 970 300 C980 260 995 240 1010 240 Z"/>
-      <ellipse cx="875" cy="905" rx="92" ry="98"/><ellipse cx="1115" cy="888" rx="90" ry="95"/>
-      <path d="M750 1050 C790 1020 850 1040 900 1070 C960 1100 1040 1100 1110 1080 C1170 1060 1210 1000 1255 1005 C1290 1010 1280 1060 1250 1080 C1180 1140 1080 1175 980 1170 C880 1168 780 1130 750 1095 C735 1075 740 1058 750 1050 Z"/>
-      <circle cx="877" cy="907" r="37" fill="%s" fill-opacity=".9" stroke="none"/>
-      <circle cx="1112" cy="890" r="35" fill="%s" fill-opacity=".9" stroke="none"/></g>''' % (STROKE / .056, '#7a5c28', '#7a5c28')),
     # 火花は塗りの小さな星
     'spark': (10, '''<path d="M0 -10 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 z" fill="#b5480f" fill-opacity=".8" stroke="none"/>'''),
 }
-# 1枚に置く数。スライムは見つけて楽しいくらいの数に抑える
-COUNTS = {'hammer': 4, 'anvil': 3, 'flame': 4, 'ingot': 3, 'slime': 4, 'spark': 12}
+# 1枚に置く数
+COUNTS = {'hammer': 4, 'anvil': 3, 'flame': 4, 'ingot': 3, 'spark': 12}
 
 # ===== 裁縫 =====
 SEW_INK = '#4f4a78'     # 線の色(藍に寄せた紫。鍛冶の焦茶と見分けがつくように)
@@ -64,17 +56,16 @@ SEW_SYMBOLS = {
     # 布の切れ端(ピンキングばさみのぎざぎざの端と、ぬい目)
     'cloth': (36, '''<path d="M-30 -20 L-24 -25 L-18 -20 L-12 -25 L-6 -20 L0 -25 L6 -20 L12 -25 L18 -20 L24 -25 L30 -20 V22 H-30 Z"/>
       <path d="M-24 -9 H24 M-24 12 H24" stroke-dasharray="5 4"/>'''),
-    'slime': (SYMBOLS['slime'][0], SYMBOLS['slime'][1].replace('#7a5c28', SEW_INK)),
     # 十字のぬい目(鍛冶の火花の代わりの小さな飾り。塗りの色を少し入れる)
     'stitch': (8, '''<path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="#a0306a" stroke-opacity=".85"/>'''),
 }
-SEW_COUNTS = {'needle': 4, 'spool': 3, 'scissors': 3, 'button': 4, 'thimble': 3, 'cloth': 3, 'slime': 4, 'stitch': 12}
+SEW_COUNTS = {'needle': 4, 'spool': 3, 'scissors': 3, 'button': 4, 'thimble': 3, 'cloth': 3, 'stitch': 12}
 
 SETS = {
     'kaji': dict(symbols=SYMBOLS, counts=COUNTS, seed=SEED, ink='#7a5c28', small='spark',
-                 note='背景に敷く柄: 鍛冶の道具とスライム。数字の読みやすさを損なわないよう、ごく薄くしてある。'),
+                 note='背景に敷く柄: 鍛冶の道具。数字の読みやすさを損なわないよう、ごく薄くしてある。'),
     'sew': dict(symbols=SEW_SYMBOLS, counts=SEW_COUNTS, seed=SEED + 1, ink=SEW_INK, small='stitch',
-                note='背景に敷く柄(裁縫): 針・糸巻き・はさみ・ボタン・指ぬき・布とスライム。数字の読みやすさを損なわないよう、ごく薄くしてある。'),
+                note='背景に敷く柄(裁縫): 針・糸巻き・はさみ・ボタン・指ぬき・布。数字の読みやすさを損なわないよう、ごく薄くしてある。'),
 }
 
 def main(kind='kaji'):
@@ -89,8 +80,7 @@ def main(kind='kaji'):
     for name in order:
         r0 = symbols[name][0]
         for _ in range(4000):
-            # スライムは中で線の太さを直接指定しているので、大きさは変えない(線の太さを他と揃えるため)
-            s = rnd.uniform(.8, 1.2) if name != 'slime' else 1.0
+            s = rnd.uniform(.8, 1.2)
             r = r0 * s
             x, y = rnd.uniform(0, SIZE), rnd.uniform(0, SIZE)
             gap = 34 if name != small else 14
@@ -102,7 +92,7 @@ def main(kind='kaji'):
                 if math.hypot(dx, dy) < r + pr + gap:
                     ok = False; break
             if ok:
-                rot = rnd.uniform(-35, 35) if name != 'slime' else rnd.uniform(-12, 12)
+                rot = rnd.uniform(-35, 35)
                 placed.append((x, y, r)); items.append((name, x, y, rot, s))
                 break
         else:
