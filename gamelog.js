@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    対局の記録(利用者の結果と各手順を集め、どこがダメだったかを後で分析するため)。
    ・打ち始め(最初の「使った」)から、推奨手・打った手・入れた値・手直し・点灯の選択・取り消しを記録する。

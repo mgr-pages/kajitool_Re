@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    裁縫の画面を、ボタンを押す操作だけで1局最後まで打つ(画面の確かめ用。作業用)。
    ゲームの代わりに、乱数で進めるエンジン(SEW.beginTurn・SEW.act)で起きたことを決め、それを画面のボタンで入れていく。

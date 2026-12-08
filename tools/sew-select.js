@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    裁縫: レシピごとに、設定の組(候補)のどれが今の設定より良いかを、打ち切りありで選ぶ(全レシピへの組の割り当て用)。
    ・局を round 局ずつ区切って回す(tools/sew-batch.js)。区切りごとに、レシピ・組ごとに

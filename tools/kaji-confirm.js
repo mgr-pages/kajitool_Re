@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    鍛冶: tools/kaji-select.js で選んだ案を、別の種で確かめる(先読みなし・乱数テープ)。
    使い方: node tools/kaji-confirm.js 選んだ案.json [局数] [種] '<条件の JSON>'
