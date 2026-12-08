@@ -16,6 +16,22 @@ AI に入力して解析・要約・書き換えに使うことを禁じます�
 This repository is not open source. All rights reserved. No copying, modification, reuse,
 redistribution, or use for AI/ML training, datasets, or AI input without permission. See [`LICENSE`](LICENSE).
 
+## 記録について(打った手と結果を匿名で集めています)
+
+ツールの改良(推奨手と大成功率の見直し・不具合の調査)のため、使った時の記録を匿名で集めている。
+
+| | 中身 |
+|---|---|
+| 記録するもの | 1回の制作ごとの、選んだ商材・レシピと設定(職人Lv・ハンマーや針・できのよさ・コツなど)、マスの範囲、打った手と入力した値、取り消し、結果、始めた・終えた日時、ツールの版 |
+| | アンケートを送った時の、点数と感想・要望の文 |
+| | 端末の番号: 最初に使った時にブラウザの中(`localStorage`)で作る乱数。同じ端末の記録をまとめるためだけに使う |
+| | ブラウザと OS の大まかな種類(例: Chrome・iOS)。それぞれの版の番号などの細かい情報は送らない |
+| 記録しないもの | 名前・キャラクター名・アカウントやログインの情報・位置情報。ゲームの内部のデータは読み取らない。Cookie は使わない |
+| 送り先 | 作者の Google スプレッドシート(Google Apps Script で受け取る)。送れなかった記録は端末に貯めておき、次に開いた時に送り直す。通信は Google のサーバーを通るため、IP アドレスなどの通信の情報は Google が扱う(スプレッドシートには残さない) |
+| 公開 | 1件ごとの記録は公開しない。改良には集計した数字を使う |
+
+受け口の作りは `tools/log-collector.gs`、送る側は `gamelog.js`。
+
 ## 使い方
 
 `index.html`(トップページ)をブラウザで開き、鍛冶か裁縫を選ぶ。鍛冶は `kaji.html`、裁縫は `sew.html`。
@@ -80,6 +96,8 @@ ES Modules は `file://` で開くと読み込めないため使っていない�
 ```
 python3 tools/stamp.py
 ```
+
+X などに URL を貼った時のカードの絵(`ogp.jpg`)は `node tools/make-ogp.js` でトップページから作る。トップページの見た目を変えた時に作り直す。
 
 背景の柄(鍛冶の `bg-motif.svg`・裁縫の `bg-motif-sew.svg`)は `tools/make-bg-motif.py` で作っている。柄を変える時はスクリプトを直して
 `python3 tools/make-bg-motif.py > bg-motif.svg`(裁縫は `python3 tools/make-bg-motif.py sew > bg-motif-sew.svg`)で作り直し、
