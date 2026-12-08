@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    さいほうの推奨手(作業中。状態と続きは docs/引き継ぎ資料.md の 9章)
    ・sew-engine.js(SEW)のルールの上で、手を選ぶ。名前の空間は SEW_AI。

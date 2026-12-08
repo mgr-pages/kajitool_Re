@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    職人アドバイザーの対局の記録を受け取る Google Apps Script。
    鍛冶の記録は「記録」シート、裁縫の記録(craft: 'sew')は「記録(裁縫)」シートに書く。

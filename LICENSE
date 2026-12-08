@@ -1,0 +1,51 @@
+職人アドバイザー 著作権表示と利用条件
+Copyright (c) 2026 mgr-pages. All rights reserved.
+
+1. 権利
+   このリポジトリと公開しているサイトに含まれるプログラム・文章・データ・画像・画面のデザインなど
+   (以下「本著作物」)の著作権その他の権利は、mgr-pages(以下「権利者」)にあります。
+   本著作物は、どの利用許諾(オープンソースのライセンスなど)の下にも公開していません。
+
+2. 禁止すること
+   権利者が個別に書面(電子的なものを含む)で許可した場合を除き、本著作物の全部または一部について、
+   次のことを禁じます。
+   (1) 複製・コピー(ダウンロードして保存すること、書き写すことを含む)
+   (2) 改変・編集・翻案・翻訳、派生物を作ること
+   (3) 転用(ほかのサイト・アプリ・サービス・製品・リポジトリに組み込むこと、再公開・再配布すること)
+   (4) AI・機械学習での利用
+       - 学習・追加学習・評価・調整に使うこと
+       - データセットやデータベースに収めること、収集のためにクローラ等で取得すること
+       - 生成AI・対話AI・コード生成AIなどに入力し、解析・要約・書き換え・再生成に使うこと
+   (5) 上の行為を第三者にさせること
+
+3. 許可すること
+   公開しているサイトをブラウザで開き、ツールとして通常の手順で使うこと。
+
+4. 法令・GitHub の利用規約との関係
+   この条件は、法令または GitHub の利用規約により権利者の許可なく認められる範囲までは制限しません。
+   GitHub の利用規約は、公開リポジトリを GitHub 上で閲覧・フォークすることを認めています。
+   フォークした内容も本著作物であり、改変・転用・GitHub の外への持ち出しなどは 2. の禁止に当たります。
+
+5. ゲームの名称など
+   ゲームの名称・用語などの権利は、それぞれの権利者にあります。本ツールは非公式のもので、
+   ゲームの権利者とは関係ありません。
+
+6. 連絡
+   利用の許可を求める場合は、GitHub のリポジトリの持ち主(mgr-pages)に連絡してください。
+
+------------------------------------------------------------------------
+English summary (the Japanese text above prevails)
+
+Copyright (c) 2026 mgr-pages. All rights reserved.
+This repository and the published site are NOT open source and are not licensed to anyone.
+Without the copyright holder's prior written permission, you may not, in whole or in part:
+  - copy or reproduce them;
+  - modify, edit, adapt, translate, or create derivative works;
+  - reuse, embed, republish, or redistribute them in any other site, app, service, product, or repository;
+  - use them for AI / machine learning: training, fine-tuning, evaluation, datasets, crawling,
+    or as input to generative, conversational, or code-generation AI for analysis, summarization,
+    rewriting, or regeneration;
+  - have any third party do any of the above.
+You may open the published site in a web browser and use it as a tool in the ordinary way.
+Nothing here limits uses that applicable law or the GitHub Terms of Service allow without permission.
+Game titles and terms belong to their respective owners. This tool is unofficial.

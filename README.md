@@ -1,6 +1,20 @@
 # 職人アドバイザー
 
+> © 2026 mgr-pages. All rights reserved. 権利者の許可なく、複製・改変・転用・再配布すること、AI の学習やデータセット・AI への入力に使うことを禁じます(`LICENSE`)。
+
 ドラクエ10の職人(鍛冶・裁縫)で、盤面などから推奨手を出すツール。
+
+## 著作権・利用条件
+
+Copyright (c) 2026 mgr-pages. All rights reserved. オープンソースではありません。
+
+権利者の許可なく、このリポジトリと公開サイトの内容(プログラム・文章・データ・画像・デザイン)を
+複製・コピー・改変・編集・転用・再配布すること、AI・機械学習の学習やデータセットに使うこと、
+AI に入力して解析・要約・書き換えに使うことを禁じます。公開サイトをツールとして使うことはできます。
+詳しくは [`LICENSE`](LICENSE)。
+
+This repository is not open source. All rights reserved. No copying, modification, reuse,
+redistribution, or use for AI/ML training, datasets, or AI input without permission. See [`LICENSE`](LICENSE).
 
 ## 使い方
 
