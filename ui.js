@@ -17,11 +17,10 @@ function jobOf(k){ return k === 'custom' ? 'custom' : (PRESETS[k] && PRESETS[k].
 function kotsuFor(k){ return typeof G.kotsuOf[k] === 'boolean' ? G.kotsuOf[k] : G.kotsuLast !== false; }
 function itemName(){ return G.preset === 'custom' ? '手動設定' : PRESETS[G.preset] ? PRESETS[G.preset].name : ''; }
 function hsOpen(){ return G.level >= HS_SKILL.lv; }      // 必殺(ヘパイトスの炎)を覚えているか
-function fullFocus(){ return (FOCUS_CAP[G.level] || FOCUS_CAP[80]) + (HAMMERS[G.hammerId] ? HAMMERS[G.hammerId].focusBonus : 0); }
+function fullFocus(){ return kajiStartingFocus(G.level, G.hammerId); }
 // 盤を始めた時のままか(最初から を押しても何も変わらない時は、ボタンを押せない見た目にする)
 function boardTouched(){
-  return G.hist.length > 0 || G.masses.some(m => m.current > 0) || G.temp !== 1000 || G.focus !== fullFocus()
-      || !!G.hs || !!G.hsUsed || litMassIndex !== null;
+  return kajiBoardTouched(G, fullFocus(), litMassIndex, GameLog.active());
 }
 
 /* ====== 点灯マスの選択(威力会心率上昇) ====== */
@@ -66,12 +65,16 @@ function modoriCanAt(steps, k){
   if(!modoriAfter(steps[k].tempAfter)) return false;
   return G.masses.some(m => m.current > 0) || steps.slice(0, k + 1).some(st => st.tg.length > 0);
 }
+function possibleUnsplitModori(hit){
+  return G.masses.flatMap((m, i) => !m.off && (m.current > 0 || hit.has(i)) ? [i] : []);
+}
 // 推奨手を打った後に戻りの対象になりうるマス。打つマスの取りうる値を全て組み合わせて求める。
 // 描画のたびに呼ばれるので、同じ推奨手・同じ盤面の間は結果を使い回す。
 let _mdrCache = { key: null, val: null };
 function modoriHint(){
   const r = G.rec;
   if(!r || !modoriAfter(r.nt)) return null;
+  if(r.sk.random) return new Set(possibleUnsplitModori(new Set(r.tg)));
   const key = r.sk.id + '|' + r.tg.join(',') + '|' + G.temp + '|' + G.masses.map(m => m.current).join(',');
   if(_mdrCache.key === key) return _mdrCache.val;
   const outcomes = {};
@@ -80,8 +83,6 @@ function modoriHint(){
     const rr = rollsForMass(r.sk, G.temp, G.trait, i); if(!rr) continue;
     const o = hitOutcomes(m.current, rr, m.zoneLow, m.zoneHigh);
     outcomes[i] = o.normal.concat(o.crit);
-    // みだれ打ちは当たらないマスもある(2回以上当たる場合は見ない。目安の表示なので)
-    if(r.sk.random) outcomes[i].push(m.current);
   }
   const T = possibleModoriTargets(G.masses, outcomes);
   const val = T.size ? T : null;            // 減らせるマスが無ければ戻りは起きない
@@ -157,7 +158,7 @@ function traitNote(){
   }
   if(G.trait === 'kaishin') return `<div class="mk-note">
       <div><b class="mk-boost">✦ 点灯</b> 温度が200の倍数。未到達のマスから1つが光る。
-           光ったマスだけ威力2倍・会心率+${Math.round(LIT_BONUS*100)}%。盤面でタップして指定する。</div></div>`;
+           光ったマスだけ威力2倍・会心率+${Math.round(LIT_BONUS*100)}%。</div></div>`;
   return '';
 }
 
@@ -209,18 +210,17 @@ function renderBoard(){
       // (前は CSS で1つだけ出していたため、点灯マスでは「対象」「入力」が「点灯」に隠れていた)
       const tags = m.off ? '' :
           (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) ? '<span class="tag">対象</span>' : '')
-        + (mdr && mdr.has(i) ? '<span class="tag mdr">戻り</span>' : '')
+        + (mdr?.has(i) || G.obs?.[i]?.modori || G.modoriIn?.includes(i) ? '<span class="tag mdr">戻り</span>' : '')
         + (litMassIndex === i ? '<span class="tag lit">点灯</span>' : '');
       const barBlock = m.off ? `<div class="bar-wrap ${flip?'left':'right'}"></div>` :
         `<div class="bar-wrap ${flip?'left':'right'}">${buildBar(mk, flip)}</div>`;
+      const action = pick ? `pickLit(${i})` : `openPad('mass',${i})`;
       const cell =
-        `<div class="cell${cls}" data-cell-index="${i}"${
-            m.off ? '' : (pick ? (pickable ? ` onclick="pickLit(${i})"` : '')
-                               : ` onclick="openPad('mass',${i})"`)}>
-           <div class="idx">マス${i+1}${tags}</div>
-           <div class="cur">${Math.round(m.current)}</div>
-           <div class="zn"><span>${m.zoneLow}</span><span>${m.zoneHigh}</span></div>
-         </div>`;
+        `<button type="button" class="cell${cls}" data-cell-index="${i}"${m.off || (pick && !pickable) ? ' disabled' : ` onclick="${action}"`}>
+           <span class="idx">マス${i+1}${tags}</span>
+           <span class="cur">${Math.round(m.current)}</span>
+           <span class="zn"><span>${m.zoneLow}〜${m.zoneHigh}</span></span>
+         </button>`;
       html += flip ? barBlock+cell : cell+barBlock;
     }
     html += '</div>';
@@ -260,10 +260,9 @@ function setGrp(el, lines){
 }
 function renderHeader(){
   // 複数商材を扱うので、今どれを打っているかを最上段に常時出す。種類の横に地金特性も出す(裁縫の「からだ上・光布」と同じ形)。
-  // 商材を選ぶまでは「商材 / 選んでください」(裁縫の「レシピ / 選んでください」と同じ)
   const has = !!G.preset, pp = PRESETS[G.preset];
   const nm = document.getElementById('v-name'), gp = document.getElementById('v-grp');
-  if(nm) nm.textContent = !has ? '選んでください' : G.preset === 'custom' ? '手動設定' : (pp ? pp.name : '');
+  if(nm) nm.textContent = !has ? '—' : G.preset === 'custom' ? '手動設定' : (pp ? pp.name : '');
   if(gp) setGrp(gp, !has ? ['商材'] : G.preset !== 'custom' && pp && pp.grp ? [pp.grp, traitLabel(G.trait)] : []);
   // 手動設定のときだけ、使用中のマス数と地金特性をヘッダに出す
   const chip = document.getElementById('v-cust');
@@ -288,8 +287,12 @@ function renderHeader(){
   // 地金特性は商材で決まる。手動設定の時だけ選べる
   const tr = document.getElementById('s-trait');
   tr.disabled = G.preset !== 'custom'; tr.value = G.trait;
-  ['st-temp', 'st-focus', 'hsBox'].forEach(id => document.getElementById(id).classList.toggle('off', !has));
-  document.getElementById('resetBtn').disabled = !has || !(GameLog.active() || boardTouched());
+  ['st-temp', 'st-focus', 'hsBox'].forEach(id => {
+    const stat = document.getElementById(id);
+    stat.disabled = !has;
+    stat.classList.toggle('off', stat.disabled);
+  });
+  document.getElementById('resetBtn').disabled = !has || !boardTouched();
   document.getElementById('skAcc').style.display = has ? '' : 'none';
   document.getElementById('lgRow').style.display = has ? '' : 'none';
   document.getElementById('v-temp').textContent = has ? G.temp : '—';
@@ -337,14 +340,6 @@ function renderSkills(){
   const note = document.getElementById('skNote'); if(note) note.innerHTML = traitNote();
 }
 
-// 推奨手の後に戻りが起きる時の一行。どのマスが減りそうかも出す
-function modoriLine(){
-  const t = modoriHint();
-  if(!t) return '';
-  const names = [...t].sort((a,b)=>a-b).map(i => 'マス' + (i+1));
-  return `<div class="rec-sub mdr-line">このあと戻り: ${names.length ? names.join('か') + 'が減る見込み' : '減るマスなし'}</div>`;
-}
-// 全マスがゾーンに入った後のやり直し(endRedo)。やめた場合と比べた大成功の見込みを添える
 function redoLine(r){
   if(!r.redo || typeof r.er !== 'number') return '';
   const pc = x => Math.round(x * 100) + '%';
@@ -423,7 +418,7 @@ function renderRec(){
   el.innerHTML = `<div class="rec-main">
       <div class="rec-skill">${r.sk.name}</div>
       ${sub(r.c, critTxt)}
-      <div class="rec-after"><span>実行後</span><span>集中力 <b${warn}>${leftF}</b></span><span>温度 <b>${r.nt}℃</b></span></div>${modoriLine()}${redoLine(r)}
+      <div class="rec-after"><span>実行後</span><span>集中力 <b${warn}>${leftF}</b></span><span>温度 <b>${r.nt}℃</b></span></div>${redoLine(r)}
     </div>`;
   // 1手ずつ進める時は下の主ボタン(打った)、まとめて打った時は手順の「ここまで打った」を使う。
 }
@@ -451,7 +446,7 @@ function renderDetail(){
     // 途中の値は分からないので、最大ロールの会心が続いた場合の上限で判定する。
     const ub = G.masses.map(m => m.current);          // 各マスの取りうる最大値
     const cnt = {};                                   // まとめた中で叩いた回数
-    const info = []; let cutAt = -1;
+    let cutAt = -1;
     G.plan.forEach((st,i)=>{
       const sk = skillByName(st.name);
       const rr = (sk && sk.key) ? getRollCandidates(sk, st.temp, G.trait, false) : null;
@@ -471,25 +466,20 @@ function renderDetail(){
         });
       }
       if(lost && cutAt < 0) cutAt = i;
-      info.push({ safe: cutAt < 0 || i < cutAt });
     });
     h += '<div class="plist-body">' + G.plan.map((st,i)=>{
       f -= st.cost;
       const mark = (st.mk ? ` <b class="mk-${st.mk.k}">${st.mk.l}</b>` : '')
-                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">このあと戻り</b>' : '');
+                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">戻り</b>' : '');
       const cls  = (st.mk ? ' on-'+st.mk.k : '') + (i===0?' first':'');
       const tg   = st.name === 'みだれ打ち' ? 'ランダムで4回'
                  : st.tg.length ? st.tg.map(x=>'マス'+(x+1)).join('・') : '';
-      const note = '';
       const btn  = (f < 0 || i === 0) ? ''   // 1手目は主ボタンと同じなので出さない(利用者の指示)
-        : `<button class="pexec" onclick="applyExecuted(${i+1})">
+        : `<button class="pexec" onclick="applyExecuted(${i+1})"${cutAt >= 0 && i >= cutAt ? ' disabled' : ''}>
              <span class="t">${st.tg.length ? 'ここまで打った' : 'ここまで使った'}</span>
              <span class="s">${st.tempAfter}℃ / 集中${f}</span>
-             ${note}
            </button>`;
-      const bar  = (i === cutAt)
-        ? '<div class="dup-line">ここまでで数値の入力を推奨</div>' : '';
-      return bar + `<div class="pstep${cls}">
+      return `<div class="pstep${cls}">
           <span class="n">${i+1}</span>
           <div class="pinfo">
             <div class="pname">${st.name}${mark}</div>
@@ -515,7 +505,12 @@ function renderAll(){ renderHeader(); renderBoard(); renderSkills(); renderRec()
 // 入力待ちなのに押せる状態へ戻っていた)。
 function syncCalcButton(){
   const btn = document.getElementById('calcBtn');
-  if(!btn || CALC_BUSY) return;
+  if(!btn) return;
+  document.getElementById('undoBtn').style.display = G.undoSnap ? '' : 'none';
+  const other = document.getElementById('otherBtn');
+  other.style.display = G.preset ? '' : 'none';
+  other.disabled = !G.preset || CALC_BUSY || G.pending.length > 0 || needLitPick() || G.temp <= 0 || !otherChoices().length;
+  if(CALC_BUSY) return;
   const a = primaryAction();
   btn.disabled = !a.run;
   // 大きく「何をするか」、その下に小さく補足を出す(1行に詰め込むと読みにくかった)
@@ -523,9 +518,6 @@ function syncCalcButton(){
   btn.innerHTML = '<span class="btn-main">' + a.label + '</span>' + (a.sub ? '<span class="btn-sub">' + a.sub + '</span>' : '');
   btn.classList.toggle('done-step', a.kind === 'exec');
   btn.classList.toggle('wait', a.kind === 'lit');
-  // 取り消しは、直前の「打った」を戻せる時だけ主ボタンの左に出す
-  const ub = document.getElementById('undoBtn');
-  if(ub) ub.style.display = G.undoSnap ? '' : 'none';
 }
 // 画面下の主ボタンが今すべきこと。利用者が迷わないよう、次の操作をいつも1つだけ示す。
 //   入力待ち   → 結果の入力を開く(計算はさせない。打つ前の値で計算してしまうため)
@@ -539,7 +531,7 @@ function primaryAction(){
     return { kind:'input', label:'結果を入力', sub:`マス${G.pending[0]+1}` + (n > 1 ? `・残り${n}マス` : ''),
              run: () => openPad('mass', G.pending[0]) };
   }
-  if(needLitPick()) return { kind:'lit', label:'光ったマスをタップしてください' };
+  if(needLitPick()) return { kind:'lit', label:'光ったマスを選ぶ' };
   if(G.rec && G.plan.length){
     const n = recCount();
     return { kind:'exec', label: G.rec.tg.length ? '打った' : (n > 1 ? `${n}回使った` : '使った'),
@@ -577,7 +569,10 @@ function renderExec(){
 
 function applyExecuted(k){
   if(!G.plan.length || k<1 || k>G.plan.length) return;
-  const steps = G.plan.slice(0, k);
+  applySteps(G.plan.slice(0, k));
+}
+
+function applySteps(steps){
   const cost = steps.reduce((a,x)=>a+x.cost, 0);
   if(cost > G.focus) return;     // 集中力の足りない手順は押せない(「ここまで打った」は足りる所までしか出さない)
 
@@ -588,10 +583,14 @@ function applyExecuted(k){
   ensurePosts();
   G.undoSnap = { temp:G.temp, focus:G.focus, lit:litMassIndex, hs:G.hs, hsUsed:G.hsUsed,
     masses:G.masses.map(m=>({...m})), pending:G.pending.slice(), histLen:G.hist.length,
-    posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice(), randIn:G.randIn.slice() };
+    posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice(), randIn:G.randIn.slice(), modoriIn:G.modoriIn };
   steps.forEach((st, k) => G.hist.push({name:st.name, tg:st.tg.slice(), tempAfter:st.tempAfter,
                                         lit: k === 0 ? litNow : null}));
-  GameLog.ev('exec', { steps: steps.map(st => ({ sk: st.name, tg: st.tg.map(i => i + 1), tempAfter: st.tempAfter })),
+  const rec = G.rec;
+  const recTg = rec ? rec.tg.map(i => i + 1) : null;
+  const same = !!rec && rec.sk.name === steps[0].name && rec.tg.length === steps[0].tg.length
+    && rec.tg.every(i => steps[0].tg.includes(i));
+  GameLog.ev('exec', { rec: same, recSk: rec?.sk.name ?? null, recTg, steps: steps.map(st => ({ sk: st.name, tg: st.tg.map(i => i + 1), tempAfter: st.tempAfter })),
                        cost, lit: litNow === null ? null : litNow + 1 });
 
   G.focus -= cost;
@@ -647,7 +646,7 @@ function applyExecuted(k){
   // ---- 戻り ----
   // 200℃の倍数に着いた手の後は、ゲームが自動で1マスを減らす。利用者には戻りの後の値を
   // 1回だけ入れてもらい、どのマスがいくつ減ったかはこちらで判断する。
-  let msgAfter = null;
+  G.modoriIn = [];
   const mdSteps = steps.filter((st, k) => modoriCanAt(steps, k));
   if(mdSteps.length){
     const multi = [...hit].some(i => !G.obs[i]);
@@ -676,8 +675,11 @@ function applyExecuted(k){
       }
     } else {
       // 戻りが2回以上起きた、または同じマスを2打以上まとめた場合は分解できない
-      for(const i of hit) G.obs[i] = null;
-      msgAfter = '戻りで値が変わったマスは、盤面のマスをタップして直してください';
+      G.modoriIn = possibleUnsplitModori(hit);
+      for(const i of G.modoriIn){
+        G.obs[i] = null;
+        hit.add(i);
+      }
     }
   }
   // みだれ打ちは当たったマスが分からない。入力の画面に「当たらなかった(今の値)」の候補を出す(openPad)。前は文で案内していた
@@ -689,10 +691,75 @@ function applyExecuted(k){
   G.rec = null; G.plan = []; clearLit();
   // 入力するものが無い手(温度操作だけ)なら、そのまま次の一手まで出す
   if(!G.pending.length){ G.msg = null; renderAll(); doCalc(); save(); return; }
-  G.msg = msgAfter;
+  G.msg = null;
   renderAll(); save();
   // 叩いたマスの結果入力をそのまま開く(ゲームで結果を見たらすぐ選べるように)
   openPad('mass', G.pending[0]);
+}
+
+// 手動で打った手を記録できるよう、探索の絞り込みを使わずに列挙する。
+let otherOptions = [], otherMoves = [];
+function otherChoices(){
+  const skills = G.hs === 1 && !G.hsUsed ? SKILLS.concat(HS_SKILL) : SKILLS;
+  return skills.flatMap(sk => {
+    const nt = G.temp + sk.tempDelta;
+    if(sk.lv > G.level || nt <= 0) return [];
+    if(sk.key && !getRollCandidates(sk, G.temp, G.trait, false)) return [];
+    const sets = sk.random
+      ? [G.masses.flatMap((m, i) => m.off ? [] : [i])].filter(tg => tg.length)
+      : enumerateTargetSets(sk);
+    const cost = actualCostOf(sk, G.temp, G.trait);
+    return sets.length ? [{ sk, cost, targets: sets.map(tg => ({ sk, tg, c:cost, nt })) }] : [];
+  });
+}
+function openOther(){
+  if(document.getElementById('otherBtn').disabled) return;
+  otherOptions = otherChoices();
+  document.getElementById('otherTitle').textContent = '別の手';
+  document.getElementById('otherBody').innerHTML = '<div class="oth-list kaji-other-list">' + otherOptions.map(({ sk, cost }, i) =>
+    `<button type="button" onclick="pickOther(${i})"${cost > G.focus ? ' disabled' : ''}>${sk.name}<small>消費 ${cost}</small></button>`
+  ).join('') + '</div>';
+  openCraftSheet('otherModal');
+}
+function closeOther(){
+  closeCraftSheet('otherModal');
+  otherOptions = [];
+  otherMoves = [];
+}
+function pickOther(i){
+  const option = otherOptions[i];
+  if(!option || option.cost > G.focus) return;
+  otherMoves = option.targets;
+  if(!option.sk.masses){ useOther(0); return; }
+
+  document.getElementById('otherTitle').textContent = option.sk.name;
+  const body = document.getElementById('otherBody');
+  // エンジンの組の先頭は、技の形の起点(上下打ちなら上、4連打ちなら有効なマスの左上)。
+  const anchors = new Map(otherMoves.map(({ tg }, k) => [tg[0], k]));
+  if(anchors.size !== otherMoves.length){
+    body.innerHTML = '<div class="oth-list kaji-other-list">' + otherMoves.map(({ tg }, k) =>
+      `<button type="button" onclick="useOther(${k})">${tg.map(j => 'マス'+(j+1)).join('・')}</button>`
+    ).join('') + '</div>';
+  }else{
+    const cells = G.masses.map((m, j) => {
+      if(m.off) return '<span aria-hidden="true"></span>';
+      const k = anchors.get(j);
+      if(k === undefined) return `<button type="button" disabled>${j+1}</button>`;
+      const tg = otherMoves[k].tg;
+      const tags = tg.length > 1 ? '<span class="oth-targets">' + tg.map(n =>
+        `<span class="tag">マス${n+1}</span>`).join('') + '</span>' : '';
+      return `<button type="button" data-cell-index="${j}" onclick="useOther(${k})">${j+1}${tags}</button>`;
+    });
+    body.innerHTML = '<div class="oth-grid kaji-other-grid">' + cells.join('') + '</div>';
+  }
+  body.querySelector('button:enabled')?.focus({ preventScroll:true });
+}
+function useOther(i){
+  const mv = otherMoves[i];
+  if(!mv) return;
+  closeOther();
+  applySteps([{ name:mv.sk.name, tg:mv.tg, temp:G.temp, cost:mv.c,
+    tempAfter:mv.nt, traitOn:traitActive(G.temp) }]);
 }
 
 function undoExec(){
@@ -716,6 +783,7 @@ function undoExec(){
   if(Array.isArray(u.posts)) G.posts = u.posts.map(p=>p.slice());
   if(Array.isArray(u.obs))   G.obs = u.obs.slice();
   G.randIn = Array.isArray(u.randIn) ? u.randIn.slice() : [];
+  G.modoriIn = u.modoriIn || [];
   G.undoSnap = null;
   G.rec = null; G.plan = []; G.msg = null;
   renderAll(); save();
@@ -746,7 +814,7 @@ async function doCalc(){
   // 叩いたマスの数値が未入力のまま計算すると、打つ前の値で次の手を決めてしまう
   if(G.pending.length){ renderAll(); return; }
   // 点灯マスが未指定のまま計算すると、威力2倍も会心率+400%も乗らない別物の手が出る
-  // 何をすればよいかは主ボタンに「光ったマスをタップしてください」と出る(推奨の欄には同じ文を出さない。利用者の指示)
+  // 何をすればよいかは主ボタンに「光ったマスを選ぶ」と出る(推奨の欄には同じ文を出さない。利用者の指示)
   if(needLitPick()){
     G.msg = null;
     renderAll();
@@ -758,6 +826,7 @@ async function doCalc(){
   const moved = () => calcKey() !== key0;
   const btn = document.getElementById('calcBtn');
   btn.disabled = true;
+  syncCalcButton();
   setCalcProgress(0, '先読み中 0%');
   await new Promise(r=>setTimeout(r, 20));
   try{
@@ -868,9 +937,11 @@ function pickValue(idx, val, wasCrit, red){
   if(ob && ob.rolls && !ob.modoriOnly) updatePost(idx, ob.before, ob.rolls, ob.cr, val, wasCrit, red ? ob.range : undefined);
   glintCell('board', idx, G.masses[idx].current, val);
   G.masses[idx].current = val;
+  litMassIndex = validKajiLit(G, litMassIndex);
   if(G.obs) G.obs[idx] = null;
   G.pending = G.pending.filter(i => i !== idx);
   G.randIn = G.randIn.filter(i => i !== idx);
+  G.modoriIn = (G.modoriIn || []).filter(i => i !== idx);
   // 戻りは1回に1マスだけ。減ったマスが分かったら、他のマスは減っていない
   if(red && G.obs){
     for(const j of G.pending.slice()){
@@ -895,8 +966,10 @@ function openPad(kind, idx){
   let title='';
   const cand = (kind === 'mass') ? candidateValues(idx) : null;
   // みだれ打ちの後で当たったか分からないマス: 「当たらなかった(今の値)」を1つ押すだけで入れられるようにし、
-  // 当たった時の値はその下のテンキーで入れる(前は「当たらなかったマスはそのまま「決定」」と文で案内していた)
-  const rand = kind === 'mass' && !cand && G.pending.includes(idx) && G.randIn.includes(idx);
+  // 戻りを分けられないマスにも、現在値を選ぶ候補とテンキーを出す。
+  const fallback = kind === 'mass' && !cand && G.pending.includes(idx)
+    ? G.modoriIn?.includes(idx) ? '変わらなかった' : G.randIn.includes(idx) ? '当たらなかった' : ''
+    : '';
   if(kind==='mass'){
     // 見出しはマスの番号だけ(利用者の指示)。戻りの後の値を入れる時は、入れる値を間違えないようにその旨を添える
     title = `マス${idx+1}` + (cand && cand.modori ? '(戻りの後の値)' : '');
@@ -922,9 +995,9 @@ function openPad(kind, idx){
       + `<button class="cand-more" onclick="showKeys()">一覧に無い値を自分で入力する</button>`;
       box.style.display = 'block';
       if(keys) keys.style.display = 'none';       // 候補があるならテンキーは畳む
-    } else if(rand){
+    } else if(fallback){
       const v = Math.round(G.masses[idx].current);
-      box.innerHTML = `<div class="cand-grp"><span class="cand-h n">当たらなかった</span>`
+      box.innerHTML = `<div class="cand-grp"><span class="cand-h n">${fallback}</span>`
         + `<div class="cand-row"><button class="cand" onclick="pickValue(${idx},${v},false,false)">${v}</button></div></div>`;
       box.style.display = 'block';
       if(keys) keys.style.display = '';
@@ -934,7 +1007,7 @@ function openPad(kind, idx){
     }
   }
   updatePad();
-  document.getElementById('modal').classList.add('show');
+  openCraftSheet('modal');
   // 温度の一覧は、開いた時に今の温度(50℃刻みでなければ一番近い値)を真ん中に置く
   const tw = kind === 'temp' && document.getElementById('tempWheel');
   const near = tw && tw.querySelector('.tw-item.near');
@@ -964,7 +1037,7 @@ function showKeys(){
   if(k) k.style.display = '';
   if(b) b.style.display = 'none';
 }
-function closePad(){ document.getElementById('modal').classList.remove('show'); }
+function closePad(){ closeCraftSheet('modal'); }
 
 function key(k){
   if(k==='del'){
@@ -1017,6 +1090,7 @@ function commit(){
   if(padTarget==='mass'){
     glintCell('board', padIdx, G.masses[padIdx].current, v);
     G.masses[padIdx].current = v;
+    litMassIndex = validKajiLit(G, litMassIndex);
     // 手入力は会心の有無が分からないので理想値の絞り込みには使わないが、
     // 打撃の記録(打つ前の値とロール候補)はここで使い終わったので必ず消す。
     // 残すと、次にこのマスを叩いた時に候補ボタンが出ず、
@@ -1026,6 +1100,7 @@ function commit(){
     wasPendingMass = wasPending;
     G.pending = G.pending.filter(i => i !== padIdx);
     G.randIn = G.randIn.filter(i => i !== padIdx);
+    G.modoriIn = (G.modoriIn || []).filter(i => i !== padIdx);
     if(!G.pending.length) G.msg = null;
     lastInput = wasPending && !G.pending.length;
   }
@@ -1094,17 +1169,18 @@ function onTraitChange(v){
      確かめの画面は出さない(画面の決まり。前はブラウザの確かめの画面を出していた)。
    ・記録が始まった後は、結果を選んでから行う(利用者の指示の記録のため)。選んだ結果で記録を閉じて送るので、
      取り消しでは戻さない(戻すと同じ対局を2回記録してしまう)。 */
-function stateObj(){
+function stateObj(includeUndo = true){
   return JSON.parse(JSON.stringify({ v:2, preset:G.preset, name:itemName(), trait:G.trait,
     temp:G.temp, focus:G.focus, masses:G.masses, lit:litMassIndex, pending:G.pending, hist:G.hist, posts:G.posts, obs:G.obs,
-    hs:G.hs, hsUsed:G.hsUsed, randIn:G.randIn, showRange:G.showRange,
+    hs:G.hs, hsUsed:G.hsUsed, randIn:G.randIn, modoriIn:G.modoriIn, showRange:G.showRange,
+    undoSnap:includeUndo ? G.undoSnap : undefined,
     levels:G.levels, gearSet:G.gearSet, hammerId:G.hammerId, star:G.star, kotsuOf:G.kotsuOf, kotsuLast:G.kotsuLast }));
 }
 function withOutcome(fn, mode){
   if(GameLog.active()){ askOutcome(fn, mode); return; }
-  const snap = G.preset ? { full: stateObj() } : null;
+  const snap = G.preset ? { full: stateObj(false) } : null;
   fn();
-  if(snap){ G.undoSnap = snap; syncCalcButton(); }
+  if(snap){ G.undoSnap = snap; syncCalcButton(); save(); }
 }
 // 選ぶ画面で商材を選んだ時。今と同じ商材なら何もしない。その職人のレベル(とハンマー)をまだ選んでいなければ、先に選んでもらう
 function pickItem(k){
@@ -1121,7 +1197,7 @@ function pickItem(k){
 }
 // 手動設定に入る。今の盤(ゾーン・値・記録)はそのままで、ゾーンを自分で直せるようにする。取り消しで前の商材に戻せる
 function enterCustom(g){
-  const snap = G.preset ? { full: stateObj() } : null;
+  const snap = G.preset ? { full: stateObj(false) } : null;
   if(g) setGear('custom', g);
   else if(G.preset){ G.levels.custom = G.level; G.kotsuOf.custom = G.kotsu; }   // 今の商材の条件のまま
   G.preset = 'custom';
@@ -1144,7 +1220,6 @@ function finishGame(){ withOutcome(resetAll, 'finish'); }
 function renderZoneRows(){
   const el = document.getElementById('zoneRows');
   if(!el) return;
-  markZoneDirty(false);
   document.querySelectorAll('#zoneSize button').forEach(b => b.classList.toggle('on', Number(b.dataset.n) === G.masses.length));
   el.innerHTML = G.masses.map((m,i)=>{
     const on = !m.off;
@@ -1156,12 +1231,13 @@ function renderZoneRows(){
               onchange="onZoneToggle(${i})">
        <span class="zl">マス${i+1}</span>
        <input type="number" id="z-lo-${i}" value="${lo}" min="1" max="999"
-              oninput="markZoneDirty()">
+              oninput="readZones()">
        <span class="zs">〜</span>
        <input type="number" id="z-hi-${i}" value="${hi}" min="1" max="999"
-              oninput="markZoneDirty()">
+              oninput="readZones()">
      </div>`;}).join('');
   showZoneThreshold();
+  readZones(false);
 }
 // 手動設定の盤の大きさ(6マス=3段 / 8マス=4段)。8マスにすると、マス7・8を使わない状態で足す(チェックを入れて使う)。
 // 6マスに戻す時は、マス7・8を消す。盤の形が変わるので、盤面と履歴は最初に戻す。
@@ -1190,38 +1266,34 @@ function onZoneToggle(i){
   const on  = document.getElementById('z-on-'+i).checked;
   if(row) row.classList.toggle('zoff', !on);
   showZoneThreshold();
-  markZoneDirty();
+  readZones();
 }
 
-// 入力しただけではまだ盤面に入らないので、その旨を出す
-function markZoneDirty(on){
-  const d = document.getElementById('zoneDirty');
-  if(d) d.style.display = (on === false) ? 'none' : '';
+// 入力欄の状態を更新し、有効なゾーンだけを反映できるようにする。
+function readZones(dirty = true){
+  const next = G.masses.map((_, i) => {
+    const check = document.getElementById('z-on-'+i);
+    const low = document.getElementById('z-lo-'+i), high = document.getElementById('z-hi-'+i);
+    const on = check.checked, lo = Number(low.value), hi = Number(high.value);
+    low.disabled = high.disabled = !on;
+    const badLow = on && (!Number.isInteger(lo) || lo < 1 || lo > 999);
+    const badHigh = on && (!Number.isInteger(hi) || hi < 1 || hi > 999 || (!badLow && hi < lo));
+    low.setAttribute('aria-invalid', String(badLow));
+    high.setAttribute('aria-invalid', String(badHigh));
+    return { i, on, lo, hi, invalid: badLow || badHigh };
+  });
+  const empty = !next.some(x => x.on);
+  const button = document.getElementById('zoneApply');
+  document.getElementById('zoneRows').classList.toggle('zempty', empty);
+  document.getElementById('zoneRows').classList.toggle('zdirty', dirty);
+  button.disabled = !dirty || empty || next.some(x => x.invalid);
+  return button.disabled ? null : next;
 }
 
-// 入力されたゾーンを盤面に反映する
 function applyZones(){
-  const warn = document.getElementById('zoneWarn');
-  const next = [];
-  for(let i=0;i<G.masses.length;i++){
-    const on = document.getElementById('z-on-'+i).checked;
-    const lo = Number(document.getElementById('z-lo-'+i).value);
-    const hi = Number(document.getElementById('z-hi-'+i).value);
-    if(!on){ next.push({i, on:false, lo, hi}); continue; }
-    if(!isFinite(lo) || !isFinite(hi) || lo < 1 || hi < lo || hi > 999){
-      if(warn){ warn.textContent = 'マス'+(i+1)+': 下限は1以上、上限は下限以上かつ999以下で入れてください。';
-                warn.style.display = 'block'; }
-      return;                                 // 1つでも不正なら何も反映しない
-    }
-    next.push({i, on:true, lo, hi});
-  }
-  if(!next.some(x=>x.on)){
-    if(warn){ warn.textContent = '少なくとも1マスは使う設定にしてください。';
-              warn.style.display = 'block'; }
-    return;
-  }
-  if(warn) warn.style.display = 'none';
-  const snap = { full: stateObj() };          // 反映で変わる値・観測・入力待ちを、取り消しで戻せるように
+  const next = readZones();
+  if(!next) return;
+  const snap = { full: stateObj(false) };          // 反映で変わる値・観測・入力待ちを、取り消しで戻せるように
   for(const x of next){
     const m = G.masses[x.i];
     m.oLo = isFinite(x.lo) && x.lo > 0 ? x.lo : m.oLo;   // 控え(再有効化時の初期値)
@@ -1242,12 +1314,13 @@ function applyZones(){
   clearLit();
   // 使わなくなったマスに実測値の入力要求が残ると、盤面に無いマスのボタンが出る
   G.pending = G.pending.filter(i => !G.masses[i].off);
+  G.modoriIn = (G.modoriIn || []).filter(i => !G.masses[i].off);
   if(Array.isArray(G.obs)) G.masses.forEach((m,i)=>{ if(m.off) G.obs[i] = null; });
   G.preset = 'custom';
   applyThreshold();                  // 使うマスの数が変わるので、許容誤差も決め直す
   G.rec = null; G.plan = [];
   G.undoSnap = snap;
-  renderZoneRows(); markZoneDirty(false); renderAll(); save();
+  renderZoneRows(); renderAll(); save();
 }
 
 // G.masses の有効/無効を技の対象計算へ反映する
@@ -1257,7 +1330,7 @@ function syncActiveMask(){
 
 // 最初から。押しても何も変わらない時は押せない(renderHeader)。打ち始めた後は結果を選んでから、その前は取り消しで戻せる
 function confirmReset(){
-  if(!G.preset || !(GameLog.active() || boardTouched())) return;
+  if(!G.preset || !boardTouched()) return;
   withOutcome(resetAll, 'reset');
 }
 
@@ -1283,7 +1356,7 @@ function resetAll(){
   G.temp = 1000; clearLit();
   G.focus = fullFocus();
   G.rec=null; G.plan=[];
-  G.pending=[]; G.undoSnap=null; G.msg=null; G.hist=[]; G.posts=null; G.obs=null; G.randIn=[];
+  G.pending=[]; G.undoSnap=null; G.msg=null; G.hist=[]; G.posts=null; G.obs=null; G.randIn=[]; G.modoriIn=[];
   G.hs = 0; G.hsUsed = false;
   renderZoneRows();
   renderAll(); save();
@@ -1291,7 +1364,7 @@ function resetAll(){
 // 商材を選ぶ前の状態(盤なし)
 function clearBoard(){
   G.preset = null; G.masses = []; G.temp = 1000; G.focus = fullFocus();
-  G.rec = null; G.plan = []; G.pending = []; G.undoSnap = null; G.msg = null; G.hist = []; G.posts = null; G.obs = null; G.randIn = [];
+  G.rec = null; G.plan = []; G.pending = []; G.undoSnap = null; G.msg = null; G.hist = []; G.posts = null; G.obs = null; G.randIn = []; G.modoriIn = [];
   G.hs = 0; G.hsUsed = false; clearLit();
   syncActiveMask(); applyThreshold();
 }
@@ -1301,7 +1374,7 @@ function clearBoard(){
 // 盤が無い時(商材を選ぶ前)も、選んだレベル・ハンマーは残す
 const SKEY='kajiAdvisorStateV1';
 function save(){
-  try{ localStorage.setItem(SKEY, JSON.stringify(stateObj())); }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify({ ...stateObj(), touched: !!G.preset && !!boardTouched() })); }catch(e){}
 }
 // 前の版(v なし)の保存を今の形にする。何度読み直しても同じ結果になる
 //   ・レベルは1つしか持っていなかった。保存していた商材の職人(手動設定・廃止した商材は手動設定)にだけ入れる。
@@ -1353,11 +1426,12 @@ function applyState(s){
   applyThreshold();                 // 許容誤差は素材で決まる(手動設定は使うマスの数)
   // 保存データの点灯が今の盤面で成立するか確かめてから戻す
   // (特性が違う・範囲外・使わないマス・到達済みなら捨てる)
-  const L = s.lit;
-  litMassIndex = (typeof L === 'number' && G.trait === 'kaishin' && G.masses[L]
-                  && !G.masses[L].off && G.masses[L].current < G.masses[L].zoneLow) ? L : null;
+  litMassIndex = validKajiLit(G, s.lit);
   G.rec = null; G.plan = []; G.msg = null;
-  G.undoSnap = null;               // 取り消しは同一セッション内だけ
+  G.modoriIn = Array.isArray(s.modoriIn) ? s.modoriIn.filter(i => G.masses[i] && !G.masses[i].off) : [];
+  G.pending = [...new Set(G.pending.concat(G.modoriIn))].sort((a,b) =>
+    Number(!!G.obs?.[b]?.modoriOnly) - Number(!!G.obs?.[a]?.modoriOnly) || a - b);
+  G.undoSnap = s.undoSnap || null;
   const box = document.getElementById('zoneEdit');
   if(box) box.style.display = G.preset === 'custom' ? 'block' : 'none';
   if(G.preset === 'custom') renderZoneRows();
@@ -1398,9 +1472,9 @@ function openPicker(){
   PICK = (G.preset !== 'custom' && p && p.job) ? { job: p.job, grp: p.grp } : { job: null, grp: null };
   document.getElementById('pkSearch').value = '';
   renderPicker();
-  document.getElementById('pickModal').classList.add('show');
+  openCraftSheet('pickModal');
 }
-function closePicker(){ document.getElementById('pickModal').classList.remove('show'); }
+function closePicker(){ closeCraftSheet('pickModal'); }
 // 商材の行。作れるレベルは「職人Lv60」(裁縫と同じ書き方)。名前で探した時は、どの職人・種類の商材かも出す
 function itemBtn(k, where){
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1423,8 +1497,9 @@ function renderPicker(){
     document.getElementById('pkBody').innerHTML = `<div class="pk-list">${hit.map(k => itemBtn(k, true)).join('')}</div>`;
     return;
   }
-  const crumbs = ['<button class="pk-crumb" data-nav="">職人</button>'];
-  if(PICK.job) crumbs.push(`<button class="pk-crumb" data-nav="job">${esc(PICK.job)}鍛冶</button>`);
+  const crumbs = [PICK.job ? '<button class="pk-crumb" data-nav="">職人</button>' : '<span class="pk-crumb now">職人</span>'];
+  if(PICK.job) crumbs.push(PICK.grp ? `<button class="pk-crumb" data-nav="job">${esc(PICK.job)}鍛冶</button>`
+    : `<span class="pk-crumb now">${esc(PICK.job)}鍛冶</span>`);
   if(PICK.grp) crumbs.push(`<span class="pk-crumb now">${esc(PICK.grp)}</span>`);
   document.getElementById('pkCrumbs').innerHTML = crumbs.join('<span class="pk-sep" aria-hidden="true"></span>');
   let h = '';
@@ -1468,10 +1543,10 @@ document.getElementById('s-kotsu').addEventListener('change', e => onKotsuChange
 document.getElementById('s-trait').addEventListener('change', e => onTraitChange(e.target.value));
 
 const LOADED = load();
-save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページが品の名前を出せるように)
 GameLog.restore();
 // 盤が読めないのに打ちかけの記録が残っていたら、その記録は結果「不明」で閉じる(次の対局の記録に混ぜない)
 if(!LOADED && GameLog.active()) GameLog.finish('不明');
+save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページが品の名前を出せるように)
 
 /* ====== 結果の選択(記録用) ====== */
 let OUTCOME_NEXT = null;
@@ -1482,9 +1557,9 @@ function openHS(){
   if(!G.preset || !hsOpen()) return;        // 欄は出ていない(商材を選ぶ前・覚える前のレベル)
   const k = hsKey();
   document.querySelectorAll('#hsModal .hs-opt').forEach(b => b.classList.toggle('cur', b.dataset.hs === k));
-  document.getElementById('hsModal').classList.add('show');
+  openCraftSheet('hsModal');
 }
-function closeHS(){ document.getElementById('hsModal').classList.remove('show'); }
+function closeHS(){ closeCraftSheet('hsModal'); }
 function setHS(k){
   closeHS();
   const st = HS_STATES[k];
@@ -1503,9 +1578,9 @@ function askOutcome(next, mode){
   document.getElementById('outcomeTitle').textContent = fin ? '仕上がり' : '今回の結果';
   document.getElementById('outcomeRow').innerHTML = ['大成功', '成功', '失敗'].concat(fin ? [] : ['途中でやめた'])
     .map(o => `<button class="cand" onclick="chooseOutcome('${o}')">${o}</button>`).join('');
-  document.getElementById('outcomeModal').classList.add('show');
+  openCraftSheet('outcomeModal');
 }
-function closeOutcome(){ OUTCOME_NEXT = null; document.getElementById('outcomeModal').classList.remove('show'); }
+function closeOutcome(){ OUTCOME_NEXT = null; closeCraftSheet('outcomeModal'); }
 function chooseOutcome(o){
   const next = OUTCOME_NEXT; closeOutcome();
   GameLog.finish(o);                 // 端末に貯めて送信は裏で行うので、すぐにリセットへ進む
@@ -1524,7 +1599,7 @@ if(!G.preset) openPicker();
   const js = me ? ((me.getAttribute('src').split('?v=')[1]) || '—') : '—';
   const css = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/"/g, '') || '—';
   const title = (document.title.match(/V[\d.]+/) || [''])[0];
-  el.innerHTML = `${title} ・ 画面 ${js} ・ 見た目 ${css}`
+  el.innerHTML = title
     + (js !== css ? '<br><b>見た目のファイルが古いままです。ブラウザのキャッシュを消してください</b>' : '');
 })();
 
