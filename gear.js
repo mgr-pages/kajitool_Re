@@ -71,11 +71,10 @@ const GearSheet = (function(){
     $('gearStar').innerHTML = [0, 1, 2, 3].map(s => `<button type="button" class="cand" data-star="${s}" aria-label="星 ${s}">${s}</button>`).join('');
     $('gearOk').textContent = opt.okLabel;
     sync();
-    $('gearModal').classList.add('show');
+    openCraftSheet('gearModal');
   }
   function close(){
-    const m = $('gearModal');
-    if(m) m.classList.remove('show');
+    closeCraftSheet('gearModal');
     cur = null;
   }
   function ok(){

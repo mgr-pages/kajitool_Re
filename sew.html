@@ -27,18 +27,18 @@
     <button class="hdr-reset" id="resetBtn" onclick="confirmReset()">最初から</button>
   </div>
   <div class="hdr-row">
-    <div class="stat tap" id="st-focus" onclick="openNum('focus')">
+    <button type="button" class="stat tap" id="st-focus" onclick="openNum('focus')" aria-haspopup="dialog">
       <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 1 8.7 5.3 13 7 8.7 8.7 7 13 5.3 8.7 1 7 5.3 5.3ZM13 10l.8 2.2 2.2.8-2.2.8L13 16l-.8-2.2L10 13l2.2-.8Z"/></svg>集中力</span><span class="val" id="v-focus">0</span>
       <span class="edit" aria-hidden="true"></span>
-    </div>
-    <div class="stat tap pw" id="st-power" onclick="openPower()">
+    </button>
+    <button type="button" class="stat tap pw" id="st-power" onclick="openPower()" aria-haspopup="dialog">
       <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14 9.8 3.4c1-1.4 2.4-1.8 3.2-1 .8.8.4 2.2-1 3.2Zm8-9 1.5-1.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>ぬいパワー</span><span class="val" id="v-power">—</span>
       <span class="edit" aria-hidden="true"></span>
-    </div>
+    </button>
     <!-- 必殺(無我の境地)。押すと状態(なし・チャージ・効果中)を選ぶ画面を開く(鍛冶の画面と同じ作り) -->
-    <div class="stat tap hs" id="hsBox" onclick="openHS()">
+    <button type="button" class="stat tap hs" id="hsBox" onclick="openHS()" aria-haspopup="dialog">
       <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">なし</span>
-    </div>
+    </button>
   </div>
   <div class="badges" id="badges"></div>
 </div>
@@ -160,7 +160,7 @@
   <div class="pad">
     <div class="pad-hd" id="outcomeTitle">今回の結果</div>
     <div class="oc-row" id="outcomeRow"></div>
-    <button class="cand-more" onclick="closeOutcome()">戻る</button>
+    <button class="cand-more" data-sheet-close onclick="closeOutcome()">戻る</button>
   </div>
 </div>
 

@@ -60,8 +60,14 @@ function applyState(d){
   const rec = recipeOf(S.recipeId);
   if(!rec){ S.g = null; S.phase = 'none'; S.undo = []; return; }
   S.recipeName = rec.name;
-  if(S.g) S.g.recipe = rec;
-  for(const u of S.undo) if(u.g) u.g.recipe = rec;
+  if(S.g){
+    S.g.recipe = rec;
+    if(clearUnavailableHS(S.g)) S.rec = null;
+  }
+  for(const u of S.undo) if(u.g){
+    u.g.recipe = rec;
+    if(clearUnavailableHS(u.g)) u.rec = null;
+  }
 }
 // 前の版(v なし)の保存: レベル・針・★は選んであった扱い(初めての画面は出さない)。コツは保存していたレシピにだけ入れる
 function migrate(d){
@@ -407,7 +413,7 @@ function openCell(i){
   } else {
     box.innerHTML = ''; box.style.display = 'none'; document.getElementById('numKeys').style.display = '';
   }
-  updNum(); document.getElementById('numModal').classList.add('show');
+  updNum(); openCraftSheet('numModal');
 }
 function openNum(kind){
   if(!S.g || (kind === 'focus' && S.phase === 'input')) return;   // 結果の入力中の集中力は直せない(renderHeader)
@@ -419,10 +425,10 @@ function openNum(kind){
     box.style.display = '';
   } else { box.innerHTML = ''; box.style.display = 'none'; }
   document.getElementById('numKeys').style.display = '';
-  updNum(); document.getElementById('numModal').classList.add('show');
+  updNum(); openCraftSheet('numModal');
 }
 function showNumKeys(){ document.getElementById('numKeys').style.display = ''; }
-function closeNum(){ document.getElementById('numModal').classList.remove('show'); NUM = null; }
+function closeNum(){ closeCraftSheet('numModal'); NUM = null; }
 function nkey(k){
   if(!NUM) return;
   if(k === 'del') NUM.buf = NUM.buf.slice(0, -1);
@@ -504,9 +510,9 @@ function openPower(){
     ? [['critx2', '']] : [['critx2', 'シフトで出た', true], ['critx2', '「？」で出た', false]]);
   row.innerHTML = opts.map(([p, sub, sc]) => `<button class="cand${p === cur && (p !== 'critx2' || (sc === undefined || sc === (t ? t.shiftCrit : S.g.shiftCrit))) ? ' now' : ''}" onclick="setPower('${p}',${sc === undefined ? 'null' : sc})">${SEW.POWER_JA[p]}${sub ? `<small>${sub}</small>` : ''}</button>`).join('');
   document.getElementById('powTitle').textContent = S.phase === 'turn' ? `${S.g.turn + 1}ターン目のぬいパワー` : 'このターンのぬいパワー';
-  document.getElementById('powModal').classList.add('show');
+  openCraftSheet('powModal');
 }
-function closePower(){ document.getElementById('powModal').classList.remove('show'); }
+function closePower(){ closeCraftSheet('powModal'); }
 function setPower(p, shiftCrit){
   closePower();
   const sc = p === 'critx2' ? (shiftCrit === null ? !!(S.g.forced) : shiftCrit) : false;
@@ -528,7 +534,7 @@ function openRegen(i){
     + vals.map(v => `<button class="cand" onclick="setRegen(${i},${v})">${prog(i, v)}</button>`).join('') + '</div></div>'
     + '<button class="cand-more" onclick="showNumKeys()">一覧に無い値を自分で入力する</button>';
   box.style.display = ''; document.getElementById('numKeys').style.display = 'none';
-  updNum(); document.getElementById('numModal').classList.add('show');
+  updNum(); openCraftSheet('numModal');
 }
 function setRegen(i, v){
   const regen = S.turnIn.regen;
@@ -561,16 +567,16 @@ function openOther(){
   document.getElementById('otherBody').innerHTML = '<div class="oth-list">'
     + list.map(sk => { const c = SEW.costOf(g, sk); return `<button onclick="pickOther('${sk.id}')"${c > g.focus ? ' disabled' : ''}>${sk.name}<small>消費 ${c}</small></button>`; }).join('')
     + `<button onclick="pickOther('finish')">しあげる<small>ここで終える</small></button></div>`;
-  document.getElementById('otherModal').classList.add('show');
+  openCraftSheet('otherModal');
 }
-function closeOther(){ document.getElementById('otherModal').classList.remove('show'); OTHER = null; }
+function closeOther(){ closeCraftSheet('otherModal'); OTHER = null; }
 function pickOther(id){
   if(id === 'finish'){ closeOther(); useMove({ finish: true }); return; }
   const sk = SEW.SKILL[id];
   if(['sew', 'hogushi', 'shitsuke'].includes(sk.kind) && sk.target){
     OTHER = id;
     const g = S.g;
-    document.getElementById('otherTitle').textContent = `${sk.name}: 選んだマスを押してください`;
+    document.getElementById('otherTitle').textContent = sk.name;
     let h = `<div class="oth-grid" style="grid-template-columns:repeat(${g.cols},1fr)">`;
     for(let r = 1; r <= g.rows; r++) for(let c = 1; c <= g.cols; c++){
       const i = g.cellAt[r * 8 + c];
@@ -621,9 +627,9 @@ function askOutcome(next, pred){
   document.getElementById('outcomeRow').innerHTML = OUTCOMES.map(([s, l]) =>
       `<button class="cand${pred === s ? ' cur' : ''}" onclick="chooseOutcome('${l}')">${l}</button>`).join('')
     + (pred === undefined ? `<button class="cand" onclick="chooseOutcome('途中でやめた')">途中でやめた</button>` : '');
-  document.getElementById('outcomeModal').classList.add('show');
+  openCraftSheet('outcomeModal');
 }
-function closeOutcome(){ OUTCOME_NEXT = null; document.getElementById('outcomeModal').classList.remove('show'); }
+function closeOutcome(){ OUTCOME_NEXT = null; closeCraftSheet('outcomeModal'); }
 function chooseOutcome(o){
   const next = OUTCOME_NEXT; closeOutcome();
   SewLog.finish(o);
@@ -660,9 +666,9 @@ function openPicker(){
   PICK = r ? { cat: r.category, band: bandOf(r) } : { cat: null, band: null };
   document.getElementById('pkSearch').value = '';
   renderPicker();
-  document.getElementById('pickModal').classList.add('show');
+  openCraftSheet('pickModal');
 }
-function closePicker(){ document.getElementById('pickModal').classList.remove('show'); }
+function closePicker(){ closeCraftSheet('pickModal'); }
 function bandOf(r){ const b = Math.floor((r.equipLevel - 1) / 10); return [b * 10 + 1, b * 10 + 10]; }
 function recipeBtn(r){
   return `<button class="pk-item${r.id === S.recipeId ? ' cur' : ''}" onclick="chooseRecipe(${r.id})">`
@@ -677,8 +683,10 @@ function renderPicker(){
     body.innerHTML = `<div class="pk-list">${hit.map(recipeBtn).join('')}</div>`;
     return;
   }
-  const cr = [`<button class="pk-crumb${PICK.cat ? '' : ' now'}" onclick="PICK={cat:null,band:null};renderPicker()">部位</button>`];
-  if(PICK.cat) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<button class="pk-crumb${PICK.band ? '' : ' now'}" onclick="PICK.band=null;renderPicker()">${CAT_JA[PICK.cat]}</button>`);
+  const cr = [PICK.cat ? '<button class="pk-crumb" onclick="PICK={cat:null,band:null};renderPicker()">部位</button>' : '<span class="pk-crumb now">部位</span>'];
+  if(PICK.cat) cr.push('<span class="pk-sep" aria-hidden="true"></span>', PICK.band
+    ? `<button class="pk-crumb" onclick="PICK.band=null;renderPicker()">${CAT_JA[PICK.cat]}</button>`
+    : `<span class="pk-crumb now">${CAT_JA[PICK.cat]}</span>`);
   if(PICK.band) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
   crumbs.innerHTML = cr.join('');
   if(!PICK.cat){
@@ -717,6 +725,11 @@ function openGear(okLabel, onOk){
     okLabel, onOk: (level, tool, star) => onOk({ level, tool, star }) });
 }
 function setGear(g){ S.level = g.level; S.needle = g.tool; S.star = g.star; S.gearSet = true; }
+function clearUnavailableHS(g){
+  if(S.level >= SEW.SKILL.muga.lv || !(g.hsCharged || g.muga || g.hsUsed)) return false;
+  g.hsCharged = g.muga = g.hsUsed = false;
+  return true;
+}
 // 設定の欄から直す。縫い始める前なら、集中力も新しい設定で作り直す。縫い始めた後は、集中力は今の値(ゲームに合わせた値)のまま
 function openGearEdit(){
   if(!S.g) return;
@@ -726,6 +739,8 @@ function openGearEdit(){
     setGear(g);
     if(before === [S.level, S.needle, S.star].join('/')) return;
     if(fresh){ const r = recipeOf(S.recipeId); if(r){ newGameFor(r); return; } }
+    clearUnavailableHS(S.g);
+    for(const u of S.undo) if(u.g && clearUnavailableHS(u.g)) u.rec = null;
     if(S.phase === 'move') calcRec(); else { renderAll(); save(); }
   });
 }
@@ -747,7 +762,7 @@ function setGrp(el, lines){
 function renderHeader(){
   const g = S.g, r = g ? g.recipe : null;
   setGrp(document.getElementById('v-grp'), r ? [CAT_JA[r.category], CLOTH_JA[r.cloth]] : ['レシピ']);
-  document.getElementById('v-name').textContent = r ? r.name : '選んでください';
+  document.getElementById('v-name').textContent = r ? r.name : '—';
   // 結果の入力中は、ゲームでは使った手の集中力が引かれている。エンジンは値がそろってから引くので、画面は引いた後の値を出し、
   // 集中力・ぬいパワーは直せなくする(入力中に直すと、そろった時に同じ手の分をもう一度引いてしまう・ぬいパワーは変わらなかった)
   const inp = !!g && S.phase === 'input';
@@ -755,8 +770,11 @@ function renderHeader(){
   document.getElementById('v-focus').textContent = g ? g.focus - used : '—';
   const pw = !g ? '—' : S.phase === 'turn' ? (S.turnIn && S.turnIn.power ? SEW.POWER_JA[S.turnIn.power] : '？') : SEW.POWER_JA[g.power];
   document.getElementById('v-power').textContent = pw;
-  document.getElementById('st-focus').classList.toggle('off', !g || inp);
-  document.getElementById('st-power').classList.toggle('off', !g || inp);
+  ['st-focus', 'st-power', 'hsBox'].forEach(id => {
+    const stat = document.getElementById(id);
+    stat.disabled = !g || inp;
+    stat.classList.toggle('off', stat.disabled);
+  });
   // 設定の見出しと「レベルとさいほう針」の欄(何の★かを書く。前は「できのよさ」だけで、何の★か分からなかった)
   // 「奇跡のさいほう針★3 / さいほう職人Lv80」(何の★か・何のレベルかを書く。鍛冶の「光のハンマー★3 / 武器鍛冶Lv80」と同じ形)
   const gear = S.gearSet ? `${needleName(S.needle)}★${S.star} / さいほう職人Lv${S.level}` : '';
@@ -773,7 +791,6 @@ function renderHeader(){
   hsBox.style.display = S.level >= SEW.SKILL.muga.lv ? '' : 'none';
   document.getElementById('v-hs').textContent = g ? HS_LABEL[hsKey()] : '—';
   hsBox.classList.toggle('on', !!g && (g.hsCharged || g.muga));
-  hsBox.classList.toggle('off', !g || S.phase === 'input');
   // 札は今の状態だけを出す(精神統一の固定・虹布の特性のターン)。先の予告や、入力の画面で分かることは出さない
   const bd = [];
   if(g){
@@ -793,9 +810,9 @@ function openHS(){
   if(!S.g || S.phase === 'input') return;     // 結果の入力中は直せない(欄も押せない見た目。集中力・ぬいパワーと同じ)
   const k = hsKey();
   document.querySelectorAll('#hsModal .hs-opt').forEach(b => b.classList.toggle('cur', b.dataset.hs === k));
-  document.getElementById('hsModal').classList.add('show');
+  openCraftSheet('hsModal');
 }
-function closeHS(){ document.getElementById('hsModal').classList.remove('show'); }
+function closeHS(){ closeCraftSheet('hsModal'); }
 function setHS(k){
   closeHS();
   const g = S.g;
@@ -1006,11 +1023,11 @@ function syncPrimary(){
   else if(S.phase === 'turn'){
     const t = S.turnIn;
     if(!t.power){ label = 'ぬいパワーを選ぶ'; run = openPower; }
-    else if(t.needRegen && !t.regen){ label = '再生したマスをタップしてください'; }
-    else if(t.needGlow && t.glow === null){ label = '光ったマスをタップしてください'; }
+    else if(t.needRegen && !t.regen){ label = '戻ったマスを選ぶ'; }
+    else if(t.needGlow && t.glow === null){ label = '光ったマスを選ぶ'; }
     else { label = '推奨手を計算'; run = () => maybeStartTurn(true); }
   } else if(S.phase === 'input'){
-    if(regenWait()){ label = '再生したマスをタップしてください'; }
+    if(regenWait()){ label = '戻ったマスを選ぶ'; }
     else if(S.pend.length){ label = '結果を入力'; sub = `${cellName(S.pend[0].i)}` + (S.pend.length > 1 ? `・残り${S.pend.length}マス` : ''); run = () => openCell(S.pend[0].i); }
     else if(S.midare){
       const left = midareLeft();
@@ -1048,7 +1065,7 @@ if(!S.g) openPicker();
   const js = me ? ((me.getAttribute('src').split('?v=')[1]) || '—') : '—';
   const css = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/"/g, '') || '—';
   const title = (document.title.match(/V[\d.]+/) || [''])[0];
-  el.innerHTML = `${title} ・ 画面 ${js} ・ 見た目 ${css}`
+  el.innerHTML = title
     + (js !== css ? '<br><b>見た目のファイルが古いままです。ブラウザのキャッシュを消してください</b>' : '');
 })();
 // スマホでは下部の操作パネルが画面に固定されている。その分だけページ下に余白を取る(鍛冶の画面と同じ)
