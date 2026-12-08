@@ -70,15 +70,17 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok(await p.locator('#survey-link').isVisible(), 'Esc でトップへ戻る');
   await p.click('#survey-link');
   ok(await dis('#survey-submit'), '空欄のままでは送れない');
-  ok(await p.inputValue('#survey-name') === '', '名前は空欄で開く');
-  await p.fill('#survey-name', '試験');
-  ok(await dis('#survey-submit'), '名前だけでは送れない');
-  await p.fill('#survey-name', '');
+  ok(await p.locator('#survey-name, [name="name"]').count() === 0, '名前の欄はない');
   const star = '[data-rating="overall"] [data-star="4"]';
+  const val = '[data-rating="overall"] .sr-val', clr = '[data-rating="overall"] .sr-clear';
+  ok(await txt(val) === '—' && !(await vis(clr)), '選ぶ前は値が「—」で、消すは出ない');
   await p.click(star);
-  ok(await txt(star) === '★' && !await dis('#survey-submit'), '星を選ぶと塗られ、送れる');
+  ok(await has(star, 'on') && await has('[data-rating="overall"] [data-star="1"]', 'on') && !(await has('[data-rating="overall"] [data-star="5"]', 'on'))
+    && await txt(val) === '4 / 5' && !await dis('#survey-submit'), '4つ目の星を押すと4つまで塗られ、「4 / 5」になり、送れる');
   await p.click(star);
-  ok(await txt(star) === '☆' && await dis('#survey-submit'), '同じ星を押すと選択が消える');
+  ok(await txt(val) === '4 / 5', '同じ星をもう一度押しても消えない');
+  await p.click(clr);
+  ok(await txt(val) === '—' && !(await has(star, 'on')) && await dis('#survey-submit'), '「消す」で選択が消え、送れなくなる');
   await p.click(star);
   await p.fill('#survey-text', '試験の感想');
   const delivered = p.waitForResponse(res => /script\.google\.com/.test(res.url()) && res.status() === 200);
@@ -87,8 +89,8 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   const device = await p.evaluate(() => localStorage.getItem('kajiAdvisorDeviceV1'));
   const survey = surveys[0];
   ok(survey?.kind === 'survey' && /^[0-9a-f]{16}$/.test(device) && survey.device === device
-    && survey.name === '' && survey.overall === 4 && survey.accuracy === null && survey.usability === null
-    && survey.text === '試験の感想', '送り先に星・感想・端末番号・空の名前が届く');
+    && !('name' in survey) && survey.overall === 4 && survey.accuracy === null && survey.usability === null
+    && survey.text === '試験の感想', '送り先に星・感想・端末番号が届き、名前は送らない');
   ok(await p.locator('#survey-link').isVisible() && !await p.locator('#survey-dot').isVisible(),
     '回答後はトップへ戻り、入口が残って点が消える');
 

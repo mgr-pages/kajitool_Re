@@ -7,7 +7,8 @@
 中身が変わった時だけ印が変わり、ブラウザは必ず新しいファイルを読み込む。
 Worker 用のファイルには mc-pool.js が同じ印を引き継ぐ。
 
-版の番号(V4.xx)は index.html の <title> が元。kaji.html・sew.html・survey.html の <title> の番号を、それに書き換える。
+版の番号(V4.xx)は index.html の <title> が元。kaji.html・sew.html の <title> の番号を、それに書き換える。
+survey.html の <title> には版の番号を書かない(利用者 2026-12-08「アンケートにはV5.52などの表記は不要」)。
 
 使い方: コードを変えたらコミットの前に  python3 tools/stamp.py
 """
@@ -19,6 +20,7 @@ ASSETS = ['style.css', 'engine.js', 'mc-pool.js', 'mc-worker.js', 'gamelog.js', 
           'workshop-forge.webp', 'workshop-sewing.webp',
           'top.js', 'survey.js', 'bg-motif-sew.svg', 'sew.css', 'sew-recipes.js', 'sew-engine.js', 'sew-ai.js', 'sew-ui.js', 'sew-worker.js']
 PAGES = ['index.html', 'kaji.html', 'sew.html', 'survey.html']
+TITLED = ['index.html', 'kaji.html', 'sew.html']   # <title> に版の番号を持つページ
 VER_RE = r'V\d+\.\d+'
 
 def main():
@@ -39,8 +41,9 @@ def main():
         s = p.read_text(encoding='utf-8')
         s, n = re.subn(ref, lambda mm: f'{mm.group(1)}?v={ver}"', s)
         if n == 0: raise SystemExit(f'{page} に印を付ける参照が見つかりません')
-        s, n = re.subn(r'(<title>[^<]*?)' + VER_RE + r'(</title>)', lambda mm: f'{mm.group(1)}{app_ver}{mm.group(2)}', s)
-        if n == 0: raise SystemExit(f'{page} の <title> に版の番号が見つかりません')
+        if page in TITLED:
+            s, n = re.subn(r'(<title>[^<]*?)' + VER_RE + r'(</title>)', lambda mm: f'{mm.group(1)}{app_ver}{mm.group(2)}', s)
+            if n == 0: raise SystemExit(f'{page} の <title> に版の番号が見つかりません')
         p.write_text(s, encoding='utf-8')
     p = ROOT / 'style.css'
     s = p.read_text(encoding='utf-8')

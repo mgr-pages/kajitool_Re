@@ -31,6 +31,7 @@
     const js = me ? ((me.getAttribute('src').split('?v=')[1]) || '—') : '—';
     const css = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/"/g, '') || '—';
     const title = (document.title.match(/V[\d.]+/) || [''])[0];
+    try{ localStorage.setItem('appVersionV1', JSON.stringify(title)); }catch(e){}   // アンケートの記録に付ける版(アンケートの画面には出さない)
     el.innerHTML = title
       + (js !== css ? '<br><b>見た目のファイルが古いままです。ブラウザのキャッシュを消してください</b>' : '');
   }
