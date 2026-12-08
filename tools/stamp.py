@@ -3,11 +3,11 @@
 
 ブラウザはファイル名が同じだと古いファイルを使い続けることがあり、
 更新しても見た目や速さが変わらない原因になっていた。
-配布するファイルの中身から印を計算して各ページ(index.html・kaji.html・sew.html)と style.css の参照に付けるので、
+配布するファイルの中身から印を計算して各ページ(index.html・kaji.html・sew.html・survey.html)と style.css の参照に付けるので、
 中身が変わった時だけ印が変わり、ブラウザは必ず新しいファイルを読み込む。
 Worker 用のファイルには mc-pool.js が同じ印を引き継ぐ。
 
-版の番号(V4.xx)は index.html の <title> が元。kaji.html・sew.html の <title> の番号を、それに書き換える。
+版の番号(V4.xx)は index.html の <title> が元。kaji.html・sew.html・survey.html の <title> の番号を、それに書き換える。
 
 使い方: コードを変えたらコミットの前に  python3 tools/stamp.py
 """
@@ -17,8 +17,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # 配布するファイル(どれか1つでも変われば印が変わる)。無いファイルは飛ばす(作っている途中のため)
 ASSETS = ['style.css', 'engine.js', 'mc-pool.js', 'mc-worker.js', 'gamelog.js', 'gear.js', 'craft-ui.js', 'ui.js', 'bg-motif.svg', 'woodland-workshops.webp',
           'workshop-forge.webp', 'workshop-sewing.webp',
-          'top.js', 'bg-motif-sew.svg', 'sew.css', 'sew-recipes.js', 'sew-engine.js', 'sew-ai.js', 'sew-ui.js', 'sew-worker.js']
-PAGES = ['index.html', 'kaji.html', 'sew.html']
+          'top.js', 'survey.js', 'bg-motif-sew.svg', 'sew.css', 'sew-recipes.js', 'sew-engine.js', 'sew-ai.js', 'sew-ui.js', 'sew-worker.js']
+PAGES = ['index.html', 'kaji.html', 'sew.html', 'survey.html']
 VER_RE = r'V\d+\.\d+'
 
 def main():

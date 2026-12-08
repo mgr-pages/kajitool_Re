@@ -1020,3 +1020,20 @@ html.pg-sew{
   .sheet-receipt{display:none;}
   *,*::before,*::after{animation:none !important; transition:none !important; scroll-behavior:auto !important;}
 }
+
+/* ===== アンケート ===== */
+.top-survey{position:relative; display:flex; align-items:center; justify-content:center; width:max-content;
+  min-height:44px; margin:14px auto 0; padding-inline:20px; text-decoration:none;}
+#survey-dot{position:absolute; inset:8px 8px auto auto; width:7px; height:7px; border-radius:50%; background:var(--ember);}
+.top.survey{max-width:520px;}
+.survey-header{margin-bottom:12px;}
+.survey-header h1{margin:0; font-size:24px;}
+.survey-form{display:grid; padding:16px; gap:8px;}
+.survey-rating{min-width:0; margin:0 0 8px; padding:0; border:0;}
+.survey-rating legend,.survey-form label{font-weight:700;}
+.survey-rating .cand-row{grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:5px;}
+.survey-rating .cand.cur{background:#f6dfc9;}
+.survey-form :is(input,textarea){width:100%; margin:0 0 6px; padding:8px; background:var(--panel);
+  border:1px solid var(--line); border-radius:var(--corner); color:var(--text); font:inherit;}
+.survey-form textarea{resize:vertical;}
+.survey-form small{margin-left:4px; font-weight:400; color:var(--dim);}

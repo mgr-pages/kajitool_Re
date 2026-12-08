@@ -11,6 +11,7 @@
    ===================================================================== */
 const GLOG_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxkB5vfT1uM7wooVpSrsqCu8zMseSrtQf8k08Qcqp0vCGzJd5sFqCnjIABHWMOMkvPbXg/exec';            // Apps Script を「ウェブアプリ」として公開した URL(…/exec)
 const GLOG_CUR = 'kajiAdvisorLogCurV1', GLOG_QUEUE = 'kajiAdvisorLogQueueV1', GLOG_DEV = 'kajiAdvisorDeviceV1';
+const GLOG_SURVEY_QUEUE = 'appSurveyQueueV1';
 const GLOG_MAXQ = 50;                // 貯めておく記録の上限(古いものから捨てる)
 
 // 端末のブラウザと OS を大まかに分類する(バージョンの番号などは送らない)。
@@ -39,7 +40,7 @@ function glogEnv(ua, touch){
 const GameLog = (function(){
   let cur = null;
   const rd = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
-  const wr = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  const wr = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } };
   function rid(){
     const a = new Uint8Array(8);
     (self.crypto || window.crypto).getRandomValues(a);
@@ -90,11 +91,12 @@ const GameLog = (function(){
     flushing = (async () => {
       do {
         again = false;
-        const q = rd(GLOG_QUEUE) || [];
-        if(!q.length || !GLOG_ENDPOINT) break;
-        const sent = new Set();
-        for(const r of q) if(await send(r)) sent.add(r.id);
-        if(sent.size) wr(GLOG_QUEUE, (rd(GLOG_QUEUE) || []).filter(r => !sent.has(r.id)));
+        if(!GLOG_ENDPOINT) break;
+        for(const key of [GLOG_SURVEY_QUEUE, GLOG_QUEUE]){
+          const sent = new Set();
+          for(const rec of rd(key) || []) if(await send(rec)) sent.add(rec.id);
+          if(sent.size) wr(key, (rd(key) || []).filter(rec => !sent.has(rec.id)));
+        }
       } while(again);
     })().finally(() => { flushing = null; });
     return flushing;
@@ -110,6 +112,15 @@ const GameLog = (function(){
     wr(GLOG_QUEUE, q);
     flush();
   }
+  function queueSurvey(answer){
+    const rec = {
+      ...answer, kind: 'survey', id: rid(), device: device(),
+      env: glogEnv(navigator.userAgent, navigator.maxTouchPoints), sent: new Date().toISOString()
+    };
+    // トップを開いた時に送る。保存できない場合は画面を移る前に送信を始める。
+    if(!wr(GLOG_SURVEY_QUEUE, (rd(GLOG_SURVEY_QUEUE) || []).concat(rec))) send(rec);
+    return rec.sent;
+  }
   function restore(){ cur = rd(GLOG_CUR) || null; flush(); }
-  return { ev, active, finish, restore, flush };
+  return { ev, active, finish, restore, flush, queueSurvey };
 })();
