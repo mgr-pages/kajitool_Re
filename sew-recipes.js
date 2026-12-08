@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    さいほう職人のレシピ(544件。2026-10-16 に Ver.8.1 の覚者・ミラージュ・ミッションの15件を足した)
    2026-11-24: 装備Lv120 の乱破・プロディト・オスクトルの8件の布を直した(前はシリーズで同じ布にしていたが、この3シリーズは

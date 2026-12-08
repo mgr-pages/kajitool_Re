@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* さいほうの推奨手の、先読みなし(ふだんの選び方)と先読みあり(chooseMC。画面では使っていない)を、同じ種で打ち比べる(作業用。遅い)。
    使い方: node tools/sew-mc.js [局数] [レシピ名,…|代表] [候補の数K] [試しの本数R] [種の始め] [針]
    回し方は tools/sew-batch.js(局を分けて重い順にコアの数で回す)。

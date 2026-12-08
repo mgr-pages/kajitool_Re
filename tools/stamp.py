@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+# このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+# AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+# Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+# or input to AI systems without the copyright holder's permission. See LICENSE.
 """読み込むファイルに版の印(?v=...)を付け直し、各ページの版の番号を index.html に揃える。
 
 ブラウザはファイル名が同じだと古いファイルを使い続けることがあり、

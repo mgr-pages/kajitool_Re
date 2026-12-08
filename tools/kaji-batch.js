@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 /* =====================================================================
    鍛冶の打ち比べ(先読みなし)を、共通の並べ方(tools/pool.js)で回す。1局の打ち方は tools/analyze.js と同じ。
    商材ごとの局を何局かずつの仕事に分け、重い順にコアの数の子プロセスで回す。局の結果は種と局の番号だけで

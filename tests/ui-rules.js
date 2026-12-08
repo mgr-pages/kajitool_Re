@@ -1,3 +1,9 @@
+/*! 職人アドバイザー  Copyright (c) 2026 mgr-pages. All rights reserved.
+ *  このファイルは著作物です。権利者の許可なく、複製・コピー・改変・編集・転用・再配布すること、
+ *  AI・機械学習の学習やデータセットに使うこと、AI に入力して解析・要約・書き換えに使うことを禁じます(LICENSE)。
+ *  Copyrighted work. No copying, modification, reuse, redistribution, AI/ML training, datasets,
+ *  or input to AI systems without the copyright holder's permission. See LICENSE.
+ */
 // 画面の決まり(CLAUDE.md の「守ること」・docs/画面の決まり.md)を、コードから機械で確かめる(ブラウザは使わない)。
 //   使い方: node tests/ui-rules.js   (違反があれば内容を出して 1 で終わる)
 // 決まりが文章だけだと、前からのコードに残った違反に気づけなかった(2026-12-03 の見直し。引き継ぎ資料の 11)。
