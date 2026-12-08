@@ -28,7 +28,7 @@ function stripJs(src){
 }
 const stripHtml = src => src.replace(/<!--[\s\S]*?-->/g, '');
 
-const UI_JS = ['ui.js', 'sew-ui.js', 'gear.js', 'top.js', 'gamelog.js'];
+const UI_JS = ['ui.js', 'sew-ui.js', 'gear.js', 'craft-ui.js', 'top.js', 'gamelog.js'];
 const PAGES = ['index.html', 'kaji.html', 'sew.html'];
 const code = Object.fromEntries(UI_JS.map(f => [f, stripJs(read(f))]));
 const page = Object.fromEntries(PAGES.map(f => [f, stripHtml(read(f))]));
@@ -53,6 +53,16 @@ for(const t of ['職人を選んでください', '「推奨手を計算」を�
                 '当たらなかったマスはそのまま', '温度・集中力は反映済み', 'レシピを選んでください', '(リセットしない)',
                 'タップで選び直し'])
   nowhere(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `案内の文「${t}」が無い`);
+
+// 画面の操作名・見出しとキャッシュ警告だけを許す。コンソールの診断は画面に出ない。
+const cacheWarning = '<br><b>見た目のファイルが古いままです。ブラウザのキャッシュを消してください</b>';
+const withoutAllowed = Object.fromEntries(Object.entries(all).map(([file, src]) => [file,
+  src.replaceAll(cacheWarning, '')
+    .replace(/console\.warn\([^\n]*\);/g, '')
+    .replace(/(['"])推奨手を計算\1/g, '')
+    .replace(/>推奨(?:手を計算|手順\(目安\))</g, '><')
+]));
+nowhere(/ください|推奨/, '画面に「ください」「推奨」の案内が無い', withoutAllowed);
 
 // 主ボタンを組み立てる関数の sub (プロパティ・代入)だけを調べる。
 const primary = {};

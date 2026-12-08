@@ -98,6 +98,8 @@ const NOREGEN = Number(process.env.SEW_NOREGEN) || 0;
       if (t.needRegen && !t.regen) { problem('ターンの始めに戻りを聞いた', `${await p.evaluate(() => S.g.turn + 1)}ターン目`); break; }
       t = await p.evaluate(() => S.turnIn);
       if (t && t.needGlow && t.glow === null) {
+        if ((await p.locator('#calcBtn .btn-main').textContent()) !== '光ったマスを選ぶ' ||
+            !(await p.locator('#calcBtn').isDisabled())) problem('光ったマスを選ぶ時の主ボタンが違う');
         // 光らないマス(残りが小さいマス)を先に押して、理由が出るかを見る
         const small = await p.evaluate(() => S.g.base.findIndex((b, i) => b - S.g.cum[i] < SEW.P.yellow + 1));
         if (small >= 0) {
@@ -200,7 +202,7 @@ const NOREGEN = Number(process.env.SEW_NOREGEN) || 0;
     if (waiting) {
       if (!early) { problem('戻りが起きないターンに戻りを聞いた'); break; }
       const lbl = await p.locator('#calcBtn').innerText();
-      if (!lbl.includes('再生したマスをタップ') || !(await p.locator('#calcBtn').isDisabled())) problem('戻ったマスを選ぶ時の主ボタンが違う', JSON.stringify(lbl));
+      if (lbl.trim() !== '戻ったマスを選ぶ' || !(await p.locator('#calcBtn').isDisabled())) problem('戻ったマスを選ぶ時の主ボタンが違う', JSON.stringify(lbl));
       if (await p.evaluate(() => document.getElementById('numModal').classList.contains('show'))) problem('戻ったマスを選ぶ前に値の入力が開いた');
       // 押すのは戻ったマスなので、使った手の印(「ここ」・「入力」の札・「マス◯ を選ぶ」)は出ていない
       const marks = await p.evaluate(() => ({ anchor: document.querySelectorAll('#sboard .scell.anchor').length, pend: document.querySelectorAll('#sboard .scell.pend').length,
