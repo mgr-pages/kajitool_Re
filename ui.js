@@ -17,11 +17,10 @@ function jobOf(k){ return k === 'custom' ? 'custom' : (PRESETS[k] && PRESETS[k].
 function kotsuFor(k){ return typeof G.kotsuOf[k] === 'boolean' ? G.kotsuOf[k] : G.kotsuLast !== false; }
 function itemName(){ return G.preset === 'custom' ? '手動設定' : PRESETS[G.preset] ? PRESETS[G.preset].name : ''; }
 function hsOpen(){ return G.level >= HS_SKILL.lv; }      // 必殺(ヘパイトスの炎)を覚えているか
-function fullFocus(){ return (FOCUS_CAP[G.level] || FOCUS_CAP[80]) + (HAMMERS[G.hammerId] ? HAMMERS[G.hammerId].focusBonus : 0); }
+function fullFocus(){ return kajiStartingFocus(G.level, G.hammerId); }
 // 盤を始めた時のままか(最初から を押しても何も変わらない時は、ボタンを押せない見た目にする)
 function boardTouched(){
-  return G.hist.length > 0 || G.masses.some(m => m.current > 0) || G.temp !== 1000 || G.focus !== fullFocus()
-      || !!G.hs || !!G.hsUsed || litMassIndex !== null;
+  return kajiBoardTouched(G, fullFocus(), litMassIndex, GameLog.active());
 }
 
 /* ====== 点灯マスの選択(威力会心率上昇) ====== */
@@ -66,12 +65,16 @@ function modoriCanAt(steps, k){
   if(!modoriAfter(steps[k].tempAfter)) return false;
   return G.masses.some(m => m.current > 0) || steps.slice(0, k + 1).some(st => st.tg.length > 0);
 }
+function possibleUnsplitModori(hit){
+  return G.masses.flatMap((m, i) => !m.off && (m.current > 0 || hit.has(i)) ? [i] : []);
+}
 // 推奨手を打った後に戻りの対象になりうるマス。打つマスの取りうる値を全て組み合わせて求める。
 // 描画のたびに呼ばれるので、同じ推奨手・同じ盤面の間は結果を使い回す。
 let _mdrCache = { key: null, val: null };
 function modoriHint(){
   const r = G.rec;
   if(!r || !modoriAfter(r.nt)) return null;
+  if(r.sk.random) return new Set(possibleUnsplitModori(new Set(r.tg)));
   const key = r.sk.id + '|' + r.tg.join(',') + '|' + G.temp + '|' + G.masses.map(m => m.current).join(',');
   if(_mdrCache.key === key) return _mdrCache.val;
   const outcomes = {};
@@ -80,8 +83,6 @@ function modoriHint(){
     const rr = rollsForMass(r.sk, G.temp, G.trait, i); if(!rr) continue;
     const o = hitOutcomes(m.current, rr, m.zoneLow, m.zoneHigh);
     outcomes[i] = o.normal.concat(o.crit);
-    // みだれ打ちは当たらないマスもある(2回以上当たる場合は見ない。目安の表示なので)
-    if(r.sk.random) outcomes[i].push(m.current);
   }
   const T = possibleModoriTargets(G.masses, outcomes);
   const val = T.size ? T : null;            // 減らせるマスが無ければ戻りは起きない
@@ -157,7 +158,7 @@ function traitNote(){
   }
   if(G.trait === 'kaishin') return `<div class="mk-note">
       <div><b class="mk-boost">✦ 点灯</b> 温度が200の倍数。未到達のマスから1つが光る。
-           光ったマスだけ威力2倍・会心率+${Math.round(LIT_BONUS*100)}%。盤面でタップして指定する。</div></div>`;
+           光ったマスだけ威力2倍・会心率+${Math.round(LIT_BONUS*100)}%。</div></div>`;
   return '';
 }
 
@@ -209,7 +210,7 @@ function renderBoard(){
       // (前は CSS で1つだけ出していたため、点灯マスでは「対象」「入力」が「点灯」に隠れていた)
       const tags = m.off ? '' :
           (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) ? '<span class="tag">対象</span>' : '')
-        + (mdr?.has(i) || G.modoriIn?.includes(i) ? '<span class="tag mdr">戻り</span>' : '')
+        + (mdr?.has(i) || G.obs?.[i]?.modori || G.modoriIn?.includes(i) ? '<span class="tag mdr">戻り</span>' : '')
         + (litMassIndex === i ? '<span class="tag lit">点灯</span>' : '');
       const barBlock = m.off ? `<div class="bar-wrap ${flip?'left':'right'}"></div>` :
         `<div class="bar-wrap ${flip?'left':'right'}">${buildBar(mk, flip)}</div>`;
@@ -291,7 +292,7 @@ function renderHeader(){
     stat.disabled = !has;
     stat.classList.toggle('off', stat.disabled);
   });
-  document.getElementById('resetBtn').disabled = !has || !(GameLog.active() || boardTouched());
+  document.getElementById('resetBtn').disabled = !has || !boardTouched();
   document.getElementById('skAcc').style.display = has ? '' : 'none';
   document.getElementById('lgRow').style.display = has ? '' : 'none';
   document.getElementById('v-temp').textContent = has ? G.temp : '—';
@@ -339,14 +340,6 @@ function renderSkills(){
   const note = document.getElementById('skNote'); if(note) note.innerHTML = traitNote();
 }
 
-// 推奨手の後に戻りが起きる時の一行。どのマスが減りそうかも出す
-function modoriLine(){
-  const t = modoriHint();
-  if(!t) return '';
-  const names = [...t].sort((a,b)=>a-b).map(i => 'マス' + (i+1));
-  return `<div class="rec-sub mdr-line">このあと戻り: ${names.length ? names.join('か') + 'が減る見込み' : '減るマスなし'}</div>`;
-}
-// 全マスがゾーンに入った後のやり直し(endRedo)。やめた場合と比べた大成功の見込みを添える
 function redoLine(r){
   if(!r.redo || typeof r.er !== 'number') return '';
   const pc = x => Math.round(x * 100) + '%';
@@ -425,7 +418,7 @@ function renderRec(){
   el.innerHTML = `<div class="rec-main">
       <div class="rec-skill">${r.sk.name}</div>
       ${sub(r.c, critTxt)}
-      <div class="rec-after"><span>実行後</span><span>集中力 <b${warn}>${leftF}</b></span><span>温度 <b>${r.nt}℃</b></span></div>${modoriLine()}${redoLine(r)}
+      <div class="rec-after"><span>実行後</span><span>集中力 <b${warn}>${leftF}</b></span><span>温度 <b>${r.nt}℃</b></span></div>${redoLine(r)}
     </div>`;
   // 1手ずつ進める時は下の主ボタン(打った)、まとめて打った時は手順の「ここまで打った」を使う。
 }
@@ -477,7 +470,7 @@ function renderDetail(){
     h += '<div class="plist-body">' + G.plan.map((st,i)=>{
       f -= st.cost;
       const mark = (st.mk ? ` <b class="mk-${st.mk.k}">${st.mk.l}</b>` : '')
-                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">このあと戻り</b>' : '');
+                 + ((i === 0 ? !!modoriHint() : modoriCanAt(G.plan, i)) ? ' <b class="mk-weak">戻り</b>' : '');
       const cls  = (st.mk ? ' on-'+st.mk.k : '') + (i===0?' first':'');
       const tg   = st.name === 'みだれ打ち' ? 'ランダムで4回'
                  : st.tg.length ? st.tg.map(x=>'マス'+(x+1)).join('・') : '';
@@ -593,7 +586,11 @@ function applySteps(steps){
     posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice(), randIn:G.randIn.slice(), modoriIn:G.modoriIn };
   steps.forEach((st, k) => G.hist.push({name:st.name, tg:st.tg.slice(), tempAfter:st.tempAfter,
                                         lit: k === 0 ? litNow : null}));
-  GameLog.ev('exec', { steps: steps.map(st => ({ sk: st.name, tg: st.tg.map(i => i + 1), tempAfter: st.tempAfter })),
+  const rec = G.rec;
+  const recTg = rec ? rec.tg.map(i => i + 1) : null;
+  const same = !!rec && rec.sk.name === steps[0].name && rec.tg.length === steps[0].tg.length
+    && rec.tg.every(i => steps[0].tg.includes(i));
+  GameLog.ev('exec', { rec: same, recSk: rec?.sk.name ?? null, recTg, steps: steps.map(st => ({ sk: st.name, tg: st.tg.map(i => i + 1), tempAfter: st.tempAfter })),
                        cost, lit: litNow === null ? null : litNow + 1 });
 
   G.focus -= cost;
@@ -678,8 +675,11 @@ function applySteps(steps){
       }
     } else {
       // 戻りが2回以上起きた、または同じマスを2打以上まとめた場合は分解できない
-      for(const i of hit) G.obs[i] = null;
-      G.modoriIn = G.masses.flatMap((m, i) => !m.off && (m.current > 0 || hit.has(i)) ? [i] : []);
+      G.modoriIn = possibleUnsplitModori(hit);
+      for(const i of G.modoriIn){
+        G.obs[i] = null;
+        hit.add(i);
+      }
     }
   }
   // みだれ打ちは当たったマスが分からない。入力の画面に「当たらなかった(今の値)」の候補を出す(openPad)。前は文で案内していた
@@ -697,48 +697,27 @@ function applySteps(steps){
   openPad('mass', G.pending[0]);
 }
 
-// 探索に使う候補を現在の盤から取り出す。推奨手と手順は、実際に選ぶまで保持する。
+// 手動で打った手を記録できるよう、探索の絞り込みを使わずに列挙する。
 let otherOptions = [], otherMoves = [];
-function otherCandidates(){
-  const key = m => `${m.sk.id}|${m.tg.join(',')}`;
-  const excluded = new Set(G.rec ? [key(G.rec)] : []);
-  const savedHS = HS;
-  try{
-    HS = hsOpen() ? G.hs : 0;
-    return moves(G.masses, G.focus, G.temp, cfgOf()).filter(m => {
-      const id = key(m);
-      if(excluded.has(id)) return false;
-      excluded.add(id);
-      return true;
-    });
-  }finally{
-    HS = savedHS;
-  }
-}
 function otherChoices(){
-  const bySkill = new Map();
-  for(const move of otherCandidates()){
-    const id = move.sk.id;
-    if(!bySkill.has(id)) bySkill.set(id, []);
-    bySkill.get(id).push(move);
-  }
-  return SKILLS.flatMap(sk => {
-    const cost = actualCostOf(sk, G.temp, G.trait);
-    const targets = bySkill.get(sk.id);
-    if(targets) return [{ sk, cost, targets }];
-    // moves は集中力が足りない技を返さない。習得済みで温度が合う技は、一覧に無効な状態で出す。
-    if(cost <= G.focus || lvOf(sk) > G.level || G.temp + sk.tempDelta <= 0) return [];
+  const skills = G.hs === 1 && !G.hsUsed ? SKILLS.concat(HS_SKILL) : SKILLS;
+  return skills.flatMap(sk => {
+    const nt = G.temp + sk.tempDelta;
+    if(sk.lv > G.level || nt <= 0) return [];
     if(sk.key && !getRollCandidates(sk, G.temp, G.trait, false)) return [];
-    if(sk.random && !PARAMS.midare) return [];
-    return [{ sk, cost, targets: [] }];
+    const sets = sk.random
+      ? [G.masses.flatMap((m, i) => m.off ? [] : [i])].filter(tg => tg.length)
+      : enumerateTargetSets(sk);
+    const cost = actualCostOf(sk, G.temp, G.trait);
+    return sets.length ? [{ sk, cost, targets: sets.map(tg => ({ sk, tg, c:cost, nt })) }] : [];
   });
 }
 function openOther(){
   if(document.getElementById('otherBtn').disabled) return;
   otherOptions = otherChoices();
   document.getElementById('otherTitle').textContent = '別の手';
-  document.getElementById('otherBody').innerHTML = '<div class="oth-list kaji-other-list">' + otherOptions.map(({ sk, cost, targets }, i) =>
-    `<button type="button" onclick="pickOther(${i})"${targets.length ? '' : ' disabled'}>${sk.name}<small>消費 ${cost}</small></button>`
+  document.getElementById('otherBody').innerHTML = '<div class="oth-list kaji-other-list">' + otherOptions.map(({ sk, cost }, i) =>
+    `<button type="button" onclick="pickOther(${i})"${cost > G.focus ? ' disabled' : ''}>${sk.name}<small>消費 ${cost}</small></button>`
   ).join('') + '</div>';
   openCraftSheet('otherModal');
 }
@@ -749,7 +728,7 @@ function closeOther(){
 }
 function pickOther(i){
   const option = otherOptions[i];
-  if(!option?.targets.length) return;
+  if(!option || option.cost > G.focus) return;
   otherMoves = option.targets;
   if(!option.sk.masses){ useOther(0); return; }
 
@@ -958,6 +937,7 @@ function pickValue(idx, val, wasCrit, red){
   if(ob && ob.rolls && !ob.modoriOnly) updatePost(idx, ob.before, ob.rolls, ob.cr, val, wasCrit, red ? ob.range : undefined);
   glintCell('board', idx, G.masses[idx].current, val);
   G.masses[idx].current = val;
+  litMassIndex = validKajiLit(G, litMassIndex);
   if(G.obs) G.obs[idx] = null;
   G.pending = G.pending.filter(i => i !== idx);
   G.randIn = G.randIn.filter(i => i !== idx);
@@ -986,8 +966,10 @@ function openPad(kind, idx){
   let title='';
   const cand = (kind === 'mass') ? candidateValues(idx) : null;
   // みだれ打ちの後で当たったか分からないマス: 「当たらなかった(今の値)」を1つ押すだけで入れられるようにし、
-  // 当たった時の値はその下のテンキーで入れる(前は「当たらなかったマスはそのまま「決定」」と文で案内していた)
-  const rand = kind === 'mass' && !cand && G.pending.includes(idx) && G.randIn.includes(idx);
+  // 戻りを分けられないマスにも、現在値を選ぶ候補とテンキーを出す。
+  const fallback = kind === 'mass' && !cand && G.pending.includes(idx)
+    ? G.modoriIn?.includes(idx) ? '変わらなかった' : G.randIn.includes(idx) ? '当たらなかった' : ''
+    : '';
   if(kind==='mass'){
     // 見出しはマスの番号だけ(利用者の指示)。戻りの後の値を入れる時は、入れる値を間違えないようにその旨を添える
     title = `マス${idx+1}` + (cand && cand.modori ? '(戻りの後の値)' : '');
@@ -1013,9 +995,9 @@ function openPad(kind, idx){
       + `<button class="cand-more" onclick="showKeys()">一覧に無い値を自分で入力する</button>`;
       box.style.display = 'block';
       if(keys) keys.style.display = 'none';       // 候補があるならテンキーは畳む
-    } else if(rand){
+    } else if(fallback){
       const v = Math.round(G.masses[idx].current);
-      box.innerHTML = `<div class="cand-grp"><span class="cand-h n">当たらなかった</span>`
+      box.innerHTML = `<div class="cand-grp"><span class="cand-h n">${fallback}</span>`
         + `<div class="cand-row"><button class="cand" onclick="pickValue(${idx},${v},false,false)">${v}</button></div></div>`;
       box.style.display = 'block';
       if(keys) keys.style.display = '';
@@ -1108,6 +1090,7 @@ function commit(){
   if(padTarget==='mass'){
     glintCell('board', padIdx, G.masses[padIdx].current, v);
     G.masses[padIdx].current = v;
+    litMassIndex = validKajiLit(G, litMassIndex);
     // 手入力は会心の有無が分からないので理想値の絞り込みには使わないが、
     // 打撃の記録(打つ前の値とロール候補)はここで使い終わったので必ず消す。
     // 残すと、次にこのマスを叩いた時に候補ボタンが出ず、
@@ -1293,8 +1276,8 @@ function readZones(dirty = true){
     const low = document.getElementById('z-lo-'+i), high = document.getElementById('z-hi-'+i);
     const on = check.checked, lo = Number(low.value), hi = Number(high.value);
     low.disabled = high.disabled = !on;
-    const badLow = on && (!Number.isFinite(lo) || lo < 1 || lo > 999);
-    const badHigh = on && (!Number.isFinite(hi) || hi < 1 || hi > 999 || (!badLow && hi < lo));
+    const badLow = on && (!Number.isInteger(lo) || lo < 1 || lo > 999);
+    const badHigh = on && (!Number.isInteger(hi) || hi < 1 || hi > 999 || (!badLow && hi < lo));
     low.setAttribute('aria-invalid', String(badLow));
     high.setAttribute('aria-invalid', String(badHigh));
     return { i, on, lo, hi, invalid: badLow || badHigh };
@@ -1331,6 +1314,7 @@ function applyZones(){
   clearLit();
   // 使わなくなったマスに実測値の入力要求が残ると、盤面に無いマスのボタンが出る
   G.pending = G.pending.filter(i => !G.masses[i].off);
+  G.modoriIn = (G.modoriIn || []).filter(i => !G.masses[i].off);
   if(Array.isArray(G.obs)) G.masses.forEach((m,i)=>{ if(m.off) G.obs[i] = null; });
   G.preset = 'custom';
   applyThreshold();                  // 使うマスの数が変わるので、許容誤差も決め直す
@@ -1346,7 +1330,7 @@ function syncActiveMask(){
 
 // 最初から。押しても何も変わらない時は押せない(renderHeader)。打ち始めた後は結果を選んでから、その前は取り消しで戻せる
 function confirmReset(){
-  if(!G.preset || !(GameLog.active() || boardTouched())) return;
+  if(!G.preset || !boardTouched()) return;
   withOutcome(resetAll, 'reset');
 }
 
@@ -1442,11 +1426,11 @@ function applyState(s){
   applyThreshold();                 // 許容誤差は素材で決まる(手動設定は使うマスの数)
   // 保存データの点灯が今の盤面で成立するか確かめてから戻す
   // (特性が違う・範囲外・使わないマス・到達済みなら捨てる)
-  const L = s.lit;
-  litMassIndex = (typeof L === 'number' && G.trait === 'kaishin' && G.masses[L]
-                  && !G.masses[L].off && G.masses[L].current < G.masses[L].zoneLow) ? L : null;
+  litMassIndex = validKajiLit(G, s.lit);
   G.rec = null; G.plan = []; G.msg = null;
-  G.modoriIn = Array.isArray(s.modoriIn) ? s.modoriIn : [];
+  G.modoriIn = Array.isArray(s.modoriIn) ? s.modoriIn.filter(i => G.masses[i] && !G.masses[i].off) : [];
+  G.pending = [...new Set(G.pending.concat(G.modoriIn))].sort((a,b) =>
+    Number(!!G.obs?.[b]?.modoriOnly) - Number(!!G.obs?.[a]?.modoriOnly) || a - b);
   G.undoSnap = s.undoSnap || null;
   const box = document.getElementById('zoneEdit');
   if(box) box.style.display = G.preset === 'custom' ? 'block' : 'none';
