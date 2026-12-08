@@ -189,6 +189,71 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.goto(BASE + 'index.html'); await p.waitForTimeout(200);
   ok((await txt('#st-kaji')) === '打ちかけ: 手動設定', 'トップページに「打ちかけ: 手動設定」');
 
+  console.log('鍛冶: 戻り・点灯・手動設定・別の手の候補');
+  await go('kaji.html', { kajiAdvisorStateV1: old });
+  await p.evaluate(() => {
+    G.preset = 'yumon'; resetAll();
+    window.modoriCalcCalls = 0;
+    doCalc = () => { window.modoriCalcCalls++; };
+    G.temp = 900;
+    G.masses[2].current = 100;
+    G.plan = [
+      { name:'たたく', tg:[0], cost:5, temp:900, tempAfter:850 },
+      { name:'たたく', tg:[0], cost:5, temp:850, tempAfter:800 }
+    ];
+    renderAll();
+  });
+  await p.click('#detail .pexec');
+  ok(await p.evaluate(() => G.pending.join(',') === '0,2' && G.modoriIn.includes(2)),
+     '戻りを分けられない時は打っていないマスも入力待ちになる');
+  await p.click('#padCand .cand');
+  ok((await txt('#padCand .cand-h')) === '変わらなかった' && (await txt('#padCand .cand')) === '100',
+     '戻りの可能性があるマスでは現在値を選べる');
+  ok(await p.evaluate(() => window.modoriCalcCalls === 0 && G.pending.join(',') === '2'), '戻りの値が揃うまでは計算しない');
+  await p.click('#padCand .cand');
+  ok(await p.evaluate(() => window.modoriCalcCalls === 1 && !G.pending.length && !G.modoriIn.length),
+     '戻りの入力が揃うと次の計算に進む');
+
+  await go('kaji.html', { kajiAdvisorStateV1: old });
+  await p.evaluate(() => { G.preset = 'kimonsho'; resetAll(); G.temp = 1200; renderAll(); });
+  await p.click('#board button[data-cell-index="0"]');
+  await p.evaluate(() => {
+    G.rec = { sk: SKILLS[0], tg:[0], c:5, nt:1150 };
+    renderAll();
+  });
+  await p.click('#board button[data-cell-index="0"]');
+  const zoneLow = await p.evaluate(() => String(G.masses[0].zoneLow));
+  for(const digit of zoneLow) await p.locator('#padKeys button').getByText(digit, { exact:true }).click();
+  await p.click('#padOk');
+  ok((await txt('#calcBtn .btn-main')) === '光ったマスを選ぶ'
+     && await dis('#board button[data-cell-index="0"]') && !(await dis('#board button[data-cell-index="1"]')),
+     '点灯マスを到達済みに直すと、未到達のマスから光ったマスを選び直す');
+
+  await go('kaji.html', { kajiAdvisorStateV1: Object.assign({}, old, { preset:'custom' }) });
+  await p.click('#setAcc summary');
+  for(const bound of ['lo', 'hi']){
+    const field = p.locator(`#z-${bound}-0`);
+    const initial = await field.inputValue();
+    await field.fill(String(Number(initial) + 0.5));
+    ok(await field.getAttribute('aria-invalid') === 'true' && await dis('#zoneApply'), 'ゾーンの小数は確定できない');
+    await field.fill(initial);
+  }
+  ok(!(await dis('#zoneApply')), '上下限を整数に戻すと手動設定を確定できる');
+
+  await go('kaji.html', { kajiAdvisorStateV1: old });
+  await p.evaluate(() => {
+    G.preset = 'orb'; resetAll();
+    G.temp = 250; G.focus = 6;
+    G.masses[0].current = G.masses[0].zoneLow;
+    renderAll();
+  });
+  await p.click('#otherBtn');
+  const skills = p.locator('#otherBody .oth-list button');
+  ok(await skills.filter({ hasText:/^みだれ打ち/ }).isDisabled(), '探索で省くみだれ打ちも表示し、集中力不足なら押せない');
+  ok(await skills.filter({ hasText:/^冷やし込み/ }).count() === 0, '今の温度で使えない技は出ない');
+  await skills.filter({ hasText:/^たたく/ }).click();
+  ok(!(await dis('#otherBody .oth-grid button[data-cell-index="0"]')), '到達済みのマスも手動では対象にできる');
+
   /* ===== 裁縫: 初めての人 ===== */
   console.log('裁縫: 初めての人');
   await go('sew.html');

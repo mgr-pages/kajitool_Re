@@ -118,3 +118,31 @@ document.addEventListener('keydown', e => {
     controls[e.shiftKey ? controls.length - 1 : 0].focus();
   }
 });
+
+// トップの再開表示と、それぞれの盤の「最初から」で同じ判定を使う。
+function kajiStartingFocus(level, hammerId){
+  return (FOCUS_CAP[level] || FOCUS_CAP[80]) + (HAMMERS[hammerId]?.focusBonus || 0);
+}
+
+function validKajiLit(board, lit){
+  const mass = board.masses[lit];
+  return typeof lit === 'number' && board.trait === 'kaishin' && mass && !mass.off
+    && mass.current < mass.zoneLow ? lit : null;
+}
+
+function kajiBoardTouched(board, startingFocus, lit, recording){
+  const focus = Number.isFinite(board.focus) ? board.focus : startingFocus;
+  const temp = Number.isFinite(board.temp) ? board.temp : 1000;
+  return recording || !!board.hist?.length || board.masses.some(m => m.current > 0)
+    || temp !== 1000 || focus !== startingFocus || !!board.hs || !!board.hsUsed
+    || validKajiLit(board, lit) !== null;
+}
+
+function sewBoardTouched(state, recording){
+  const g = state.g;
+  if(!g) return false;
+  const hasHS = state.level >= SEW.SKILL.muga.lv && (g.hsCharged || g.muga);
+  const startingFocus = SEW.FOCUS_BASE[state.level - 1] + SEW.NEEDLES[state.needle]?.focus;
+  return recording || g.turn > 0 || g.cum.some(c => c > 0) || state.openingDone
+    || !!hasHS || g.focus !== startingFocus || g.cycleIdx !== 0;
+}

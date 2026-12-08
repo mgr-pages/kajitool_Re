@@ -647,11 +647,7 @@ function withOutcome(fn, pred){
 }
 // 盤を始めた時のままか(最初から を押しても何も変わらない時は、ボタンを押せない見た目にする)
 function boardTouched(){
-  const g = S.g;
-  if(!g) return false;
-  if(g.turn > 0 || SewLog.active() || g.cum.some(c => c > 0) || S.openingDone || g.hsCharged || g.muga) return true;
-  const g0 = SEW.newGame(g.recipe, cfgOf(), { next: () => 1, nextInt: () => 0 });
-  return g.focus !== g0.focus || g.cycleIdx !== g0.cycleIdx;
+  return sewBoardTouched(S, SewLog.active());
 }
 function confirmReset(){
   if(!S.g || !boardTouched()) return;
@@ -740,14 +736,19 @@ function openGearEdit(){
     if(before === [S.level, S.needle, S.star].join('/')) return;
     if(fresh){ const r = recipeOf(S.recipeId); if(r){ newGameFor(r); return; } }
     clearUnavailableHS(S.g);
-    for(const u of S.undo) if(u.g && clearUnavailableHS(u.g)) u.rec = null;
+    for(const u of S.undo) if(u.g){
+      clearUnavailableHS(u.g);
+      u.rec = null;
+    }
     if(S.phase === 'move') calcRec(); else { renderAll(); save(); }
   });
 }
 // このレシピのコツ(レシピごとに覚える)
 function onKotsuChange(v){
   if(!S.g) return;
-  S.kotsu = v === '1'; S.kotsuOf[S.recipeId] = S.kotsu; S.kotsuLast = S.kotsu;
+  const kotsu = v === '1';
+  if(S.kotsu !== kotsu) for(const u of S.undo) if(u.g) u.rec = null;
+  S.kotsu = kotsu; S.kotsuOf[S.recipeId] = S.kotsu; S.kotsuLast = S.kotsu;
   if(S.phase === 'move') calcRec(); else { renderAll(); save(); }
 }
 

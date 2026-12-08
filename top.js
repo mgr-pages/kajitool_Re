@@ -10,9 +10,16 @@
   // 盤の保存(ui.js・sew-ui.js の SKEY)と、打ち始めた後・結果を選ぶまでの記録(gamelog.js の GLOG_CUR・sew-ui.js の SEW_LOG_CUR)
   const kaji = rd('kajiAdvisorStateV1'), kLog = !!rd('kajiAdvisorLogCurV1');
   const sew = rd('sewAdvisorStateV1'), sLog = !!rd('sewAdvisorLogCurV1');
-  const kOn = kaji && kaji.preset && Array.isArray(kaji.masses) && kaji.masses.length
-    && (kLog || (Array.isArray(kaji.hist) && kaji.hist.length) || kaji.masses.some(m => m && m.current > 0) || kaji.temp !== 1000);
-  const sOn = sew && sew.recipeId && sew.g && (sLog || sew.g.turn > 0 || (Array.isArray(sew.g.cum) && sew.g.cum.some(c => c > 0)));
+  let kOn = false;
+  if(kaji?.preset && Array.isArray(kaji.masses) && [6,8].includes(kaji.masses.length) && kaji.masses.every(Boolean)){
+    const preset = PRESETS[kaji.preset];
+    const savedLevel = kaji.v >= 2 ? kaji.levels?.[preset?.job || 'custom'] : Math.round(Number(kaji.level));
+    const level = savedLevel >= 1 && savedLevel <= 80 ? savedLevel : 80;
+    const board = { ...kaji, trait:kaji.trait || preset?.trait || 'shuchu' };
+    if(level < HS_SKILL.lv){ board.hs = 0; board.hsUsed = false; }
+    kOn = kajiBoardTouched(board, kajiStartingFocus(level, HAMMERS[kaji.hammerId] ? kaji.hammerId : G.hammerId), kaji.lit, kLog);
+  }
+  const sOn = !!sew?.recipeId && Array.isArray(sew.g?.cum) && sewBoardTouched(sew, sLog);
   const put = (id, on, word, name) => {
     const el = document.getElementById(id);
     if(el && on) el.textContent = word + (name ? ': ' + name : '');
