@@ -61,6 +61,7 @@ const withoutAllowed = Object.fromEntries(Object.entries(all).map(([file, src]) 
     .replace(/console\.warn\([^\n]*\);/g, '')
     .replace(/(['"])推奨手を計算\1/g, '')
     .replace(/>推奨(?:手を計算|手順\(目安\)|手の正確性)</g, '><')
+    .replace(/aria-label="推奨手の正確性"/g, '')   // アンケートの項目の名前(読み上げ用の名前にも同じ名前を付ける)
 ]));
 nowhere(/ください|推奨/, '画面に「ください」「推奨」の案内が無い', withoutAllowed);
 

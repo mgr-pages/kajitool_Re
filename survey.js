@@ -7,22 +7,35 @@
     submit.disabled = !Object.values(ratings).some(Boolean) && !form.elements.text.value.trim();
   };
 
+  // ★は1列につないだ評価。選んだ所まで塗り、見出しの右に今の値を出す。値がある時だけ「消す」を出す
   for(const group of form.querySelectorAll('[data-rating]')){
     const key = group.dataset.rating;
-    const buttons = group.querySelectorAll('button');
-    group.addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if(!button) return;
-      const value = Number(button.dataset.star);
-      ratings[key] = ratings[key] === value ? null : value;
-      for(const star of buttons){
-        const score = Number(star.dataset.star);
-        star.textContent = score <= ratings[key] ? '★' : '☆';
-        star.classList.toggle('cur', score <= ratings[key]);
-        star.setAttribute('aria-pressed', score === ratings[key]);
-      }
+    const stars = [...group.querySelectorAll('.sr-stars button')];
+    const val = group.querySelector('.sr-val'), clear = group.querySelector('.sr-clear');
+    const paint = () => {
+      const v = ratings[key];
+      stars.forEach(star => {
+        const n = Number(star.dataset.star);
+        star.classList.toggle('on', !!v && n <= v);
+        star.setAttribute('aria-checked', String(n === v));
+        star.tabIndex = (v ? n === v : n === 1) ? 0 : -1;
+      });
+      val.textContent = v ? `${v} / 5` : '—';
+      clear.hidden = !v;
       sync();
+    };
+    stars.forEach(star => {
+      star.addEventListener('click', () => { ratings[key] = Number(star.dataset.star); paint(); });
+      star.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+        if(!d) return;
+        e.preventDefault();
+        ratings[key] = Math.min(5, Math.max(1, (ratings[key] || 0) + d));
+        paint(); stars[ratings[key] - 1].focus();
+      });
     });
+    clear.addEventListener('click', () => { ratings[key] = null; paint(); stars[0].focus(); });
+    paint();
   }
   form.addEventListener('input', sync);
   form.addEventListener('submit', event => {
@@ -31,8 +44,7 @@
     if(submit.disabled) return;
     submit.disabled = true;
     const answeredAt = GameLog.queueSurvey({
-      ...ratings, version: (document.title.match(/V[\d.]+/) || [''])[0],
-      name: form.elements.name.value.trim(),
+      ...ratings, version: (() => { try{ return JSON.parse(localStorage.getItem('appVersionV1')) || ''; }catch(e){ return ''; } })(),
       text: form.elements.text.value.trim().slice(0, 1000)
     });
     try{ localStorage.setItem('appSurveyV1', JSON.stringify({ answeredAt })); }catch(e){}
