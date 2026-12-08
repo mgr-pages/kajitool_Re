@@ -12,7 +12,8 @@
    Playwright が要る(npm の全体に入っているものを使う。このリポジトリには依存を増やさない)。
    フォント: 中国語のフォントで描かない(CLAUDE.md)。撮る前に fc-match "sans-serif:lang=ja" が
    日本語のフォント(この入れ物では IPAPGothic)を指すことを確かめる。
-   index.html の og:image・twitter:image がこの絵を指す。
+   index.html・kaji.html・sew.html の og:image がこの絵を指す。絵を作り直したら、og:image の ?v= の数を1つ上げる
+   (X などは同じ URL の絵を覚えていて、作り直しても前の絵を出すことがあるため)。
    ===================================================================== */
 'use strict';
 const path = require('path'), { execSync } = require('child_process');
