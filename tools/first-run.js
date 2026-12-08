@@ -59,6 +59,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok(await shown('#pickModal'), '品を選ぶ画面が開いている');
   ok((await txt('#calcBtn')) === '商材を選ぶ', '主ボタンは「商材を選ぶ」');
   ok(await has('#st-temp', 'off') && await has('#st-focus', 'off'), '温度・集中力の欄は押せない見た目');
+  ok(await dis('#st-temp') && await dis('#st-focus'), '品を選ぶまで温度と集中力は操作できない');
   ok(await dis('#resetBtn'), '最初から は押せない');
   ok(!(await vis('#skAcc')), '技一覧は出ない');
   ok((await p.evaluate(() => document.querySelectorAll('#board .cell').length)) === 0, '盤は無い');
@@ -88,7 +89,12 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
 
   console.log('鍛冶: 取り消し・記録・仕上げた');
   // 値を手で入れる(記録の前) → 最初から → 取り消しで戻る
-  await p.click('#board .cell >> nth=0');
+  const firstMass = p.locator('#board button.cell:enabled').first();
+  await firstMass.press('Enter');
+  ok(await shown('#modal'), 'Enterでマスの入力を開く');
+  await p.keyboard.press('Escape');
+  ok(!(await shown('#modal')), 'Escでマスの入力を閉じる');
+  await firstMass.click();
   await p.waitForTimeout(100);
   ok(await dis('#padOk'), '数字を入れるまで「決定」を押せない');
   await p.click('#padKeys button:has-text("5")');
@@ -110,6 +116,8 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.fill('#gearLv', '60'); await p.click('#gearOk'); await p.waitForTimeout(150);
   ok((await p.evaluate(() => G.preset)) === K.a && (await p.evaluate(() => G.level)) === 60, '防具の品を Lv60 で始める');
   ok(await vis('#undoBtn'), '切り替えた後も「取り消す」が出る');
+  await p.reload(); await p.waitForTimeout(300);
+  ok(await vis('#undoBtn'), '再読み込みしても「取り消す」が出る');
   await p.click('#undoBtn'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => [G.preset, G.level, G.masses.find(m => !m.off).current].join('/'))) === `${K.w}/70/5`,
      '取り消すと、前の品・レベル・入れた値に戻る');

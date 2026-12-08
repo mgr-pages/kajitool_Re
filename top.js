@@ -25,7 +25,7 @@
     const js = me ? ((me.getAttribute('src').split('?v=')[1]) || '—') : '—';
     const css = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/"/g, '') || '—';
     const title = (document.title.match(/V[\d.]+/) || [''])[0];
-    el.innerHTML = `${title} ・ 画面 ${js} ・ 見た目 ${css}`
+    el.innerHTML = title
       + (js !== css ? '<br><b>見た目のファイルが古いままです。ブラウザのキャッシュを消してください</b>' : '');
   }
 })();
