@@ -28,8 +28,8 @@ function stripJs(src){
 }
 const stripHtml = src => src.replace(/<!--[\s\S]*?-->/g, '');
 
-const UI_JS = ['ui.js', 'sew-ui.js', 'gear.js', 'craft-ui.js', 'top.js', 'gamelog.js'];
-const PAGES = ['index.html', 'kaji.html', 'sew.html'];
+const UI_JS = ['ui.js', 'sew-ui.js', 'gear.js', 'craft-ui.js', 'top.js', 'gamelog.js', 'survey.js'];
+const PAGES = ['index.html', 'kaji.html', 'sew.html', 'survey.html'];
 const code = Object.fromEntries(UI_JS.map(f => [f, stripJs(read(f))]));
 const page = Object.fromEntries(PAGES.map(f => [f, stripHtml(read(f))]));
 const all = Object.assign({}, code, page);
@@ -60,7 +60,7 @@ const withoutAllowed = Object.fromEntries(Object.entries(all).map(([file, src]) 
   src.replaceAll(cacheWarning, '')
     .replace(/console\.warn\([^\n]*\);/g, '')
     .replace(/(['"])推奨手を計算\1/g, '')
-    .replace(/>推奨(?:手を計算|手順\(目安\))</g, '><')
+    .replace(/>推奨(?:手を計算|手順\(目安\)|手の正確性)</g, '><')
 ]));
 nowhere(/ください|推奨/, '画面に「ください」「推奨」の案内が無い', withoutAllowed);
 
