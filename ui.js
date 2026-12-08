@@ -516,7 +516,7 @@ function syncCalcButton(){
   document.getElementById('undoBtn').style.display = G.undoSnap ? '' : 'none';
   const other = document.getElementById('otherBtn');
   other.style.display = G.preset ? '' : 'none';
-  other.disabled = !G.preset || CALC_BUSY || G.pending.length > 0 || needLitPick() || G.temp <= 0 || !otherCandidates().length;
+  other.disabled = !G.preset || CALC_BUSY || G.pending.length > 0 || needLitPick() || G.temp <= 0 || !otherChoices().length;
   if(CALC_BUSY) return;
   const a = primaryAction();
   btn.disabled = !a.run;
@@ -698,7 +698,7 @@ function applySteps(steps){
 }
 
 // 探索に使う候補を現在の盤から取り出す。推奨手と手順は、実際に選ぶまで保持する。
-let otherMoves = [];
+let otherOptions = [], otherMoves = [];
 function otherCandidates(){
   const key = m => `${m.sk.id}|${m.tg.join(',')}`;
   const excluded = new Set(G.rec ? [key(G.rec)] : []);
@@ -715,22 +715,70 @@ function otherCandidates(){
     HS = savedHS;
   }
 }
+function otherChoices(){
+  const bySkill = new Map();
+  for(const move of otherCandidates()){
+    const id = move.sk.id;
+    if(!bySkill.has(id)) bySkill.set(id, []);
+    bySkill.get(id).push(move);
+  }
+  return SKILLS.flatMap(sk => {
+    const cost = actualCostOf(sk, G.temp, G.trait);
+    const targets = bySkill.get(sk.id);
+    if(targets) return [{ sk, cost, targets }];
+    // moves は集中力が足りない技を返さない。習得済みで温度が合う技は、一覧に無効な状態で出す。
+    if(cost <= G.focus || lvOf(sk) > G.level || G.temp + sk.tempDelta <= 0) return [];
+    if(sk.key && !getRollCandidates(sk, G.temp, G.trait, false)) return [];
+    if(sk.random && !PARAMS.midare) return [];
+    return [{ sk, cost, targets: [] }];
+  });
+}
 function openOther(){
   if(document.getElementById('otherBtn').disabled) return;
-  otherMoves = otherCandidates();
-  document.getElementById('otherRow').innerHTML = otherMoves.map((m, i) =>
-    `<button class="cand" onclick="useOther(${i})">${m.sk.name}<small>${m.tg.map(j => 'マス'+(j+1)).join('・')}${m.tg.length ? ' / ' : ''}消費 ${m.c}</small></button>`
-  ).join('');
+  otherOptions = otherChoices();
+  document.getElementById('otherTitle').textContent = '別の手';
+  document.getElementById('otherBody').innerHTML = '<div class="oth-list kaji-other-list">' + otherOptions.map(({ sk, cost, targets }, i) =>
+    `<button type="button" onclick="pickOther(${i})"${targets.length ? '' : ' disabled'}>${sk.name}<small>消費 ${cost}</small></button>`
+  ).join('') + '</div>';
   openCraftSheet('otherModal');
 }
 function closeOther(){
   closeCraftSheet('otherModal');
+  otherOptions = [];
   otherMoves = [];
+}
+function pickOther(i){
+  const option = otherOptions[i];
+  if(!option?.targets.length) return;
+  otherMoves = option.targets;
+  if(!option.sk.masses){ useOther(0); return; }
+
+  document.getElementById('otherTitle').textContent = option.sk.name;
+  const body = document.getElementById('otherBody');
+  // エンジンの組の先頭は、技の形の起点(上下打ちなら上、4連打ちなら有効なマスの左上)。
+  const anchors = new Map(otherMoves.map(({ tg }, k) => [tg[0], k]));
+  if(anchors.size !== otherMoves.length){
+    body.innerHTML = '<div class="oth-list kaji-other-list">' + otherMoves.map(({ tg }, k) =>
+      `<button type="button" onclick="useOther(${k})">${tg.map(j => 'マス'+(j+1)).join('・')}</button>`
+    ).join('') + '</div>';
+  }else{
+    const cells = G.masses.map((m, j) => {
+      if(m.off) return '<span aria-hidden="true"></span>';
+      const k = anchors.get(j);
+      if(k === undefined) return `<button type="button" disabled>${j+1}</button>`;
+      const tg = otherMoves[k].tg;
+      const tags = tg.length > 1 ? '<span class="oth-targets">' + tg.map(n =>
+        `<span class="tag">マス${n+1}</span>`).join('') + '</span>' : '';
+      return `<button type="button" data-cell-index="${j}" onclick="useOther(${k})">${j+1}${tags}</button>`;
+    });
+    body.innerHTML = '<div class="oth-grid kaji-other-grid">' + cells.join('') + '</div>';
+  }
+  body.querySelector('button:enabled')?.focus({ preventScroll:true });
 }
 function useOther(i){
   const mv = otherMoves[i];
-  closeOther();
   if(!mv) return;
+  closeOther();
   applySteps([{ name:mv.sk.name, tg:mv.tg, temp:G.temp, cost:mv.c,
     tempAfter:mv.nt, traitOn:traitActive(G.temp) }]);
 }
