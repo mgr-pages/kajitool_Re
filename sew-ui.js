@@ -52,7 +52,7 @@ function stateObj(){
   return JSON.parse(JSON.stringify(Object.assign({}, S, { g, undo })));
 }
 function save(){
-  try{ localStorage.setItem(SKEY, JSON.stringify(stateObj())); }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify({ ...stateObj(), touched: !!boardTouched() })); }catch(e){}
 }
 // 保存(または控え)を戻す。局面にレシピを付け直す(控えはそれぞれ自分のレシピの番号を持つ)
 function applyState(d){

@@ -1,7 +1,7 @@
 /* =====================================================================
    トップページ(index.html)。鍛冶と裁縫のどちらを使うかを選ぶ。
    ・打ちかけ・縫いかけの盤がある職人には、その品の名前を出す(「打ちかけ: ネビュラスブレード」)。
-     盤の保存(各画面の SKEY)に品があり、打ち始めている(記録がある・値を入れた)時だけ。盤の無い記録だけでは出さない。
+     盤の保存(各画面の SKEY)の touched は「最初から」が押せる時に立つ。旧保存では記録や盤の値を見る。
    ・一番下に版を出す(各画面の設定欄と同じ形)。
    ===================================================================== */
 'use strict';
@@ -10,16 +10,11 @@
   // 盤の保存(ui.js・sew-ui.js の SKEY)と、打ち始めた後・結果を選ぶまでの記録(gamelog.js の GLOG_CUR・sew-ui.js の SEW_LOG_CUR)
   const kaji = rd('kajiAdvisorStateV1'), kLog = !!rd('kajiAdvisorLogCurV1');
   const sew = rd('sewAdvisorStateV1'), sLog = !!rd('sewAdvisorLogCurV1');
-  let kOn = false;
-  if(kaji?.preset && Array.isArray(kaji.masses) && [6,8].includes(kaji.masses.length) && kaji.masses.every(Boolean)){
-    const preset = PRESETS[kaji.preset];
-    const savedLevel = kaji.v >= 2 ? kaji.levels?.[preset?.job || 'custom'] : Math.round(Number(kaji.level));
-    const level = savedLevel >= 1 && savedLevel <= 80 ? savedLevel : 80;
-    const board = { ...kaji, trait:kaji.trait || preset?.trait || 'shuchu' };
-    if(level < HS_SKILL.lv){ board.hs = 0; board.hsUsed = false; }
-    kOn = kajiBoardTouched(board, kajiStartingFocus(level, HAMMERS[kaji.hammerId] ? kaji.hammerId : G.hammerId), kaji.lit, kLog);
-  }
-  const sOn = !!sew?.recipeId && Array.isArray(sew.g?.cum) && sewBoardTouched(sew, sLog);
+  const kOn = kaji?.preset && Array.isArray(kaji.masses) && kaji.masses.length
+    && (kaji.touched ?? (kLog || !!kaji.hist?.length || kaji.masses.some(m => m && m.current > 0)
+      || kaji.temp !== 1000));
+  const sOn = sew?.recipeId && sew.g
+    && (sew.touched ?? (sLog || sew.g.turn > 0 || (Array.isArray(sew.g.cum) && sew.g.cum.some(c => c > 0))));
   const put = (id, on, word, name) => {
     const el = document.getElementById(id);
     if(el && on) el.textContent = word + (name ? ': ' + name : '');

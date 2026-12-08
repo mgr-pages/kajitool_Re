@@ -1374,7 +1374,7 @@ function clearBoard(){
 // 盤が無い時(商材を選ぶ前)も、選んだレベル・ハンマーは残す
 const SKEY='kajiAdvisorStateV1';
 function save(){
-  try{ localStorage.setItem(SKEY, JSON.stringify(stateObj())); }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify({ ...stateObj(), touched: !!G.preset && !!boardTouched() })); }catch(e){}
 }
 // 前の版(v なし)の保存を今の形にする。何度読み直しても同じ結果になる
 //   ・レベルは1つしか持っていなかった。保存していた商材の職人(手動設定・廃止した商材は手動設定)にだけ入れる。
@@ -1543,10 +1543,10 @@ document.getElementById('s-kotsu').addEventListener('change', e => onKotsuChange
 document.getElementById('s-trait').addEventListener('change', e => onTraitChange(e.target.value));
 
 const LOADED = load();
-save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページが品の名前を出せるように)
 GameLog.restore();
 // 盤が読めないのに打ちかけの記録が残っていたら、その記録は結果「不明」で閉じる(次の対局の記録に混ぜない)
 if(!LOADED && GameLog.active()) GameLog.finish('不明');
+save();          // 前の版の保存は、読んだ所で今の形にして書き直す(トップページが品の名前を出せるように)
 
 /* ====== 結果の選択(記録用) ====== */
 let OUTCOME_NEXT = null;

@@ -286,6 +286,26 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('.pk-item >> nth=0'); await p.waitForTimeout(150);
   ok(!(await shown('#gearModal')) && (await txt('#v-gear')) === '銀のさいほう針★1 / さいほう職人Lv75 / コツなし', '前の版のレベル・針・★・コツで始まる');
 
+  console.log('トップ: 集中力だけ・必殺だけの変更');
+  await p.evaluate(() => setHS('charged'));
+  ok(!(await dis('#resetBtn')) && await p.evaluate(() => JSON.parse(localStorage.getItem(SKEY)).touched === true),
+     '裁縫は必殺だけを入れても再開状態を保存する');
+  await p.goto(BASE + 'index.html');
+  ok((await txt('#st-sew')) === `縫いかけ: ${R2}`, 'トップに必殺だけを入れた裁縫の品が出る');
+
+  await go('kaji.html', { kajiAdvisorStateV1: {
+    ...old, temp:1000, focus:K.cap70 + 50, hist:[], masses:old.masses.map(m => ({ ...m, current:0 }))
+  } });
+  await p.click('#st-focus');
+  const remaining = String(K.cap70 + 49);
+  for(const digit of remaining) await p.locator('#padKeys button').getByText(digit, { exact:true }).click();
+  await p.click('#padOk');
+  const kajiName = await txt('#v-name');
+  ok(!(await dis('#resetBtn')) && await p.evaluate(() => JSON.parse(localStorage.getItem(SKEY)).touched === true),
+     '鍛冶は集中力だけを変更しても再開状態を保存する');
+  await p.goto(BASE + 'index.html');
+  ok((await txt('#st-kaji')) === `打ちかけ: ${kajiName}`, 'トップに集中力だけを変更した鍛冶の品が出る');
+
   await b.close();
   console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok');
   process.exit(fails ? 1 : 0);
