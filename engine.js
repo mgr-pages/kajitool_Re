@@ -1976,11 +1976,26 @@ function rcToIdx(r,c){
 //   (引き継ぎ資料 v116)。ゾーンに到達済みのマスを含む形は、盤面上に存在するので打てる。
 let ACTIVE = null;                       // null = 全マス有効
 function setActiveMask(list){
+  const rows0 = GRID_ROWS, act0 = ACTIVE ? ACTIVE.join() : '';
   if(Array.isArray(list)) GRID_ROWS = Math.max(3, Math.ceil(list.length / GRID_COLS));
   ACTIVE = (Array.isArray(list) && list.some(v => !v)) ? list.slice() : null;
+  if(GRID_ROWS !== rows0 || (ACTIVE ? ACTIVE.join() : '') !== act0) TS_MEMO = new Map();   // 対象の組の表を捨てる
 }
 function isActive(i){ return !ACTIVE || ACTIVE[i]; }
+// 技ごとの対象の組は 技・盤の行数・使うマス(ACTIVE) だけで決まるので、表(TS_MEMO)に置いて引く。
+// 盤の行数と使うマスは setActiveMask でしか変わらないので、そこで変わった時に表を捨てる。
+// 返す配列(と中の組)は共有なので、呼び出し側で書き換えないこと。
+let TS_MEMO = new Map();
 function enumerateTargetSets(skill){
+  let v = TS_MEMO.get(skill);
+  if(v === undefined){
+    v = targetSetsCalc(skill);
+    if(MEMO_FREEZE){ v.forEach(g => Object.freeze(g)); Object.freeze(v); }
+    TS_MEMO.set(skill, v);
+  }
+  return v;
+}
+function targetSetsCalc(skill){
   const sets = [];
   if(skill.masses===0) return [[]];
   if(skill.masses===1){
@@ -2061,8 +2076,32 @@ const isPowerUpTurn   = t => traitActive(t) && G.trait==='tataki' && t%400===0;
 const isPowerDownTurn = t => traitActive(t) && G.trait==='tataki' && t%200===0 && t%400!==0;
 
 // その温度・技での7候補のロール値(整数、四捨五入)
+// 答えは 技の系列・温度・地金特性・点灯・特性が乗るか だけで決まるので、一度計算したら表(RC_TAB)に置いて引く
+// (2026-12-09。速さのためだけで、値は変わらない)。表は 技の系列 → 組(地金特性・点灯・特性が乗るか) → 温度 の配列で、
+// 見出しを文字列にすると計算より重くなるため、数で引く。返す配列は共有なので、呼び出し側で書き換えないこと。
+// 威力の倍率が変わるのは たたき変化と威力会心率上昇(点灯)だけで、ほかの特性は特性なしと同じ値になる。
+const RC_TAB = {};
+const RC_TEMP_MAX = 4096;
+let MEMO_FREEZE = false;                 // 検証用: 表の配列を凍らせ、書き換えがあれば止める
 function getRollCandidates(skill, temp, trait, isLit){
-  if(!skill.key) return null;
+  const key = skill.key;
+  if(!key) return null;
+  if(temp !== (temp | 0) || temp < 0 || temp >= RC_TEMP_MAX) return rollCandidatesCalc(skill, temp, trait, isLit);
+  const tk = trait === 'tataki' ? 1 : trait === 'kaishin' ? 2 : 0;
+  const slot = tk === 0 ? 0 : tk * 4 + (tk === 2 && isLit ? 2 : 0) + (traitActive(temp) ? 1 : 0);
+  let row = RC_TAB[key];
+  if(!row) row = RC_TAB[key] = [];
+  let col = row[slot];
+  if(!col) col = row[slot] = new Array(RC_TEMP_MAX).fill(undefined);
+  let v = col[temp];
+  if(v === undefined){
+    v = rollCandidatesCalc(skill, temp, trait, isLit);
+    if(v && MEMO_FREEZE) Object.freeze(v);
+    col[temp] = v;
+  }
+  return v;
+}
+function rollCandidatesCalc(skill, temp, trait, isLit){
   const ns = baseValues(skill.key);
   if(!ns) return null;
   const mult = getPowerMultiplier(trait, temp, isLit);
@@ -2147,7 +2186,35 @@ function hitSeq(mv, rnd){
 // 全体の温度を下げると他マスの効率まで落ちるが、そのマスを後回しにして
 // 他を進めれば、打撃のたびに温度は自然に下がり、やがて安全圏に入る。
 // 冷やし込みが要るとしても、他が片付いた最後の場面に限られる。
+// 1回の推奨手の計算の中で、同じ局面の候補手を何度も作り直していたので、直前の答えを覚えておく(2026-12-09、速さのため)。
+// 候補手が読むもの(マスの値とゾーン・集中力・温度・設定・必殺・点灯・開始直後の判定・使うマス・禁じ手)が
+// すべて同じ時だけ、覚えた答えを返す。開始直後の判定が盤面(G)から決まる時(simFirstMove が null)は覚えない。
+// 返す配列と中の手は共有なので、呼び出し側で書き換えないこと(書き換える時は写してから)。
+let MV_LAST = null;
 function moves(ms,f,t,cfg){
+  const L = MV_LAST;
+  if(L && L.ms === ms && L.f === f && L.t === t && L.cfg === cfg && L.hs === HS && L.lit === litMassIndex &&
+     L.sfm === simFirstMove && L.act === ACTIVE && L.ban === PARAMS.ban && L.mid === PARAMS.midare &&
+     L.lv === cfg.level && L.trait === cfg.trait && L.hammer === cfg.hammerId && L.star === cfg.star &&
+     L.kotsu === G.kotsu && L.litB === LIT_BONUS && L.n === ms.length){
+    let same = true;
+    for(let i = 0; i < ms.length; i++){
+      const m = ms[i], k = 3 * i;
+      if(L.v[k] !== m.current || L.v[k + 1] !== m.zoneLow || L.v[k + 2] !== m.zoneHigh){ same = false; break; }
+    }
+    if(same) return L.res;
+  }
+  const res = movesCalc(ms, f, t, cfg);
+  if(simFirstMove === null){ MV_LAST = null; return res; }
+  const v = new Array(3 * ms.length);
+  for(let i = 0; i < ms.length; i++){ v[3*i] = ms[i].current; v[3*i+1] = ms[i].zoneLow; v[3*i+2] = ms[i].zoneHigh; }
+  if(MEMO_FREEZE){ res.forEach(x => Object.freeze(x)); Object.freeze(res); }
+  MV_LAST = { ms, f, t, cfg, hs: HS, lit: litMassIndex, sfm: simFirstMove, act: ACTIVE, ban: PARAMS.ban, mid: PARAMS.midare,
+              lv: cfg.level, trait: cfg.trait, hammer: cfg.hammerId, star: cfg.star, kotsu: G.kotsu, litB: LIT_BONUS,
+              n: ms.length, v, res };
+  return res;
+}
+function movesCalc(ms,f,t,cfg){
   const strict=[], loose=[];
   for(const sk of SKILLS){
     if(lvOf(sk)>cfg.level)continue;
@@ -2171,8 +2238,10 @@ function moves(ms,f,t,cfg){
         // 点灯マスはロールが2倍。共通のロールで判定すると超過を見逃す
         const r=rollsForMass(sk,t,cfg.trait,i);
         if(!r) continue;
+        // ロールは小さい順に並んでいるので、上限を超える数は大きい方から数えれば足りる(数は同じ)
+        const room=ms[i].zoneHigh-ms[i].current;
         let cnt=0;
-        for(const x of r) if(ms[i].current+x>ms[i].zoneHigh) cnt++;
+        for(let q=r.length-1;q>=0&&r[q]>room;q--) cnt++;
         maxOver=Math.max(maxOver,cnt/r.length);
       }
       const mv={sk,tg,c,nt,overP:maxOver};
@@ -3353,6 +3422,31 @@ function focusFinishFits(ms, f, t, cfg, x){
   return f-x.c>=cost;
 }
 
+// 本会心の成立帯で打った時の期待誤差(会心なら誤差0)。今の値・ゾーン・ロール・会心率だけで決まるので、
+// 表(PINK_MEMO: ロールの配列 → 今の値とゾーン → 会心率)に置いて引く(2026-12-09、速さのため)。
+// 足す順番は前と同じにしてあり、値は1ビットも変わらない。ロールの配列は getRollCandidates の表のものを見出しに使う。
+const PINK_MEMO = new Map();
+function pinkExpErr(cur, zl, zh, rP, critRate){
+  let a = PINK_MEMO.get(rP);
+  if(!a){ if(PINK_MEMO.size > 50000) PINK_MEMO.clear(); a = new Map(); PINK_MEMO.set(rP, a); }
+  const k = (cur * 4096 + zl) * 4096 + zh;
+  let b = a.get(k);
+  if(!b){ b = new Map(); a.set(k, b); }
+  let v = b.get(critRate);
+  if(v === undefined){
+    let e = 0, n = 0;
+    for(let id = zl; id <= zh; id++){
+      for(const rv of rP){
+        const eN = massError(cur + rv, id, zl, zh);
+        e += (1 - critRate) * eN;   // 会心なら誤差0なので加算しない
+        n++;
+      }
+    }
+    v = e / n;
+    b.set(critRate, v);
+  }
+  return v;
+}
 function stratB0(ms,f,t,P,cfg){
   // ---- 必殺: 効果中は必ず会心で叩く手、チャージ済みなら使いどころを判断する ----
   if(HS === 2){ const b = hsBuffMove(ms, f, t, cfg, P); if(b) return b; }
@@ -3664,8 +3758,9 @@ function stratB0(ms,f,t,P,cfg){
       // 本会心になる見込みを表す。ゾーンから遠ければ自然に0に近づく。
       const zn=m.zoneHigh-m.zoneLow+1;
       let c2=0;
-      for(const rr of rI){const reach=m.current+2*rr;let n=0;
-        for(let id=m.zoneLow;id<=m.zoneHigh;id++)if(id>m.current&&id<=reach)n++;
+      // n = ゾーンの中で (今の値, 会心で届く値] に入る理想値の数。数え上げと同じ整数を式で出す(2026-12-09、速さのため)
+      for(const rr of rI){const reach=m.current+2*rr;
+        const n=Math.max(0,Math.min(m.zoneHigh,reach)-Math.max(m.zoneLow,m.current+1)+1);
         c2+=(n/zn)/rI.length;}
       // 会心率もマス単位で掛ける。点灯マスは +400% で技単位の値の5倍になる。
       // (ロールだけマス単位にして会心率を技単位のままにしていたため、
@@ -3755,17 +3850,7 @@ function stratB0(ms,f,t,P,cfg){
         // ゾーン内に着弾すると誤差がその場で確定してしまう。
         // 実測では同じ本会心ゾーン内でも期待誤差が1.18〜6.36と5倍以上開くため、
         // 二値で数えず、期待誤差の小ささを価値として使う。
-        let e = 0, n = 0;
-        for(let id = m.zoneLow; id <= m.zoneHigh; id++){
-          for(const rv of rP){
-            const land = m.current + rv;
-            const inZ = land >= m.zoneLow && land <= m.zoneHigh;
-            const eN = massError(land, id, m.zoneLow, m.zoneHigh);
-            e += (1 - critRate) * eN;   // 会心なら誤差0なので加算しない
-            n++;
-          }
-        }
-        const expErr = e / n;
+        const expErr = pinkExpErr(m.current, m.zoneLow, m.zoneHigh, rP, critRate);
         // 会心率をマスごとに掛けてから足す。全マス同じ会心率なら従来の
         // 「会心率 × 合計」と同じ値になるので、既存2商材の評価は変わらない。
         pinkVal += critRate * Math.max(0, MAX_ERR - expErr) / MAX_ERR;   // 誤差が小さいほど高評価
@@ -4156,6 +4241,36 @@ function mcRand(a){
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
+// 試行の中の推奨手を局面ごとに覚えておく(2026-12-09。速さのためだけで、選ぶ手は変わらない)。
+// 試行の中の stratB は乱数を使わず、理想値(ideal)や試行の中で分かったこと(tch・ex・le)も読まない。
+// 読むのは マスの値・集中力・温度・必殺の状態(HS)・直前の技(PREV_SK)・点灯マスと、
+// 試行のあいだ変わらない設定(PARAMS・cfg・G の理想値の見込みなど)だけなので、
+// 設定をまとめた印(SB_CTX)が同じ間は、同じ局面に同じ手を返してよい。
+// 開始直後の判定(simFirstMove が null)と候補を集めている時(RANK)は覚えない。
+// 1局面あたり 100〜200 バイトほど。上限を超えたら全部捨てて覚え直す(結果は変わらない)。
+// 当たりは試行の中の局面の約2割(古代鏡の大盾、1局で数万局面)。設定が変わるのは1局で数回なので、上限には届かない。
+let SB_MEMO_MAX = 600000;
+let SB_CTX = null, SB_MEMO = new Map(), SB_ON = false;
+const SB_HIT = { hit: 0, miss: 0 };
+function sbMemoBegin(ms, cfg){
+  const sig = JSON.stringify([PARAMS, cfg, G.trait, G.posts, G.level, G.hammerId, G.star, G.kotsu, G.preset,
+    ACTIVE, SUCCESS_THRESHOLD, GRID_ROWS, LIT_BONUS, P_OPEN_TH, ms.map(m => [m.zoneLow, m.zoneHigh])]);
+  if(sig !== SB_CTX){ SB_CTX = sig; SB_MEMO = new Map(); }
+  SB_ON = true;
+}
+function sbMemoEnd(){ SB_ON = false; }
+function stratBRoll(ms, f, t, cfg){
+  if(!SB_ON || RANK || simFirstMove !== false) return stratB(ms, f, t, PARAMS, cfg);
+  let k = f + ',' + t + ',' + HS + ',' + litMassIndex + ',' + PREV_SK;
+  for(let i = 0; i < ms.length; i++) k += ',' + ms[i].current;
+  const v = SB_MEMO.get(k);
+  if(v !== undefined){ SB_HIT.hit++; return v; }
+  SB_HIT.miss++;
+  const mv = stratB(ms, f, t, PARAMS, cfg);
+  if(SB_MEMO.size >= SB_MEMO_MAX) SB_MEMO = new Map();
+  SB_MEMO.set(k, mv);
+  return mv;
+}
 // 1回の試行。first を打ったあとは貪欲手順で打ち切り、大成功なら1を返す。
 function mcRollout(ms0, f, t, cfg, first){
   IN_ROLLOUT++;
@@ -4187,7 +4302,7 @@ function mcRolloutBody(ms0, f, t, cfg, first){
     }
     if(to <= 0) break;
     if(s > 0) rollLit(ms, to, cfg.trait, MC_RNG);   // 現在の手番の点灯は既知なので触らない
-    if(!mv){ mv = stratB(ms, fo, to, PARAMS, cfg); if(!mv || fo < mv.c) break; }
+    if(!mv){ mv = stratBRoll(ms, fo, to, cfg); if(!mv || fo < mv.c) break; }
     // 点灯マスだけ威力2倍・会心率+400%なので、ロールと会心率はマスごとに引く
     if(mv.sk.key) hitSeq(mv, MC_RNG).forEach(i=>{
       const m = ms[i];
@@ -4287,18 +4402,20 @@ function mcPrepare(ms, f, t, P, cfg){
 // act を渡すと、その候補だけを回す(際どい候補にだけ試行を重ねる時。基準はいつも回す)
 function mcAccumulate(ms, f, t, cfg, pool, seedBase, j0, j1, sd, sd2, act){
   const n = pool.length, list = act || null;
-  for(let j = j0; j < j1; j++){
-    const seed = (seedBase + Math.imul(j, 2654435761)) | 0;
-    MC_RNG = mcRand(seed);
-    const base = mcRollout(ms, f, t, cfg, pool[0]);
-    for(let k = 1; k < (list ? list.length + 1 : n); k++){
-      const a = list ? list[k - 1] : k;
-      MC_RNG = mcRand(seed);                 // 共通乱数で候補間の差の分散を下げる
-      const d = mcRollout(ms, f, t, cfg, pool[a]) - base;
-      sd[a] += d; sd2[a] += d*d;
+  sbMemoBegin(ms, cfg);
+  try{
+    for(let j = j0; j < j1; j++){
+      const seed = (seedBase + Math.imul(j, 2654435761)) | 0;
+      MC_RNG = mcRand(seed);
+      const base = mcRollout(ms, f, t, cfg, pool[0]);
+      for(let k = 1; k < (list ? list.length + 1 : n); k++){
+        const a = list ? list[k - 1] : k;
+        MC_RNG = mcRand(seed);                 // 共通乱数で候補間の差の分散を下げる
+        const d = mcRollout(ms, f, t, cfg, pool[a]) - base;
+        sd[a] += d; sd2[a] += d*d;
+      }
     }
-  }
-  MC_RNG = Math.random;
+  }finally{ MC_RNG = Math.random; sbMemoEnd(); }
 }
 // 画面と同じスレッドで先読みする版。Worker が使えない時(ファイルを直接開いた時など)と
 // 成績テスト(tests/sim.js)はこちらを使う。
@@ -4546,12 +4663,32 @@ function buildBoostPlan(masses, focus, temp, cfg){
 // そのマスで本会心を狙える位置の全体範囲(どれか1つでも技が成立する範囲)
 // massIdx を渡すと、そのマスが点灯中ならロール2倍で計算する。
 // 現在の温度で使うときだけ渡すこと(未来の温度では点灯マスが引き直されるため渡さない)。
+// 答えは ゾーン・温度・Lv・地金特性・点灯・特性が乗るか だけで決まるので、表(CZ_MEMO)に置いて引く。
+// 見出しは数にまとめる(文字列にすると計算より重くなる)。範囲の外の値は表を使わずに計算する。
+// 返す配列は共有なので、呼び出し側で書き換えないこと。
+const CZ_MEMO = new Map();
 function critZoneRange(zoneLow, zoneHigh, temp, level, trait, massIdx){
+  const lit = massIdx !== undefined && isLitAt(trait, massIdx);
+  if((zoneLow | 0) !== zoneLow || (zoneHigh | 0) !== zoneHigh || (temp | 0) !== temp || (level | 0) !== level ||
+     zoneLow < 0 || zoneLow >= 4096 || zoneHigh < 0 || zoneHigh >= 4096 || temp < 0 || temp >= RC_TEMP_MAX || level < 0 || level >= 256)
+    return critZoneCalc(zoneLow, zoneHigh, temp, level, trait, lit);
+  const tk = trait === 'tataki' ? 1 : trait === 'kaishin' ? 2 : 0;
+  const fl = tk === 0 ? 0 : tk * 4 + (tk === 2 && lit ? 2 : 0) + (traitActive(temp) ? 1 : 0);
+  const k = ((((zoneLow * 4096 + zoneHigh) * 4096 + temp) * 256 + level) * 16 + fl);
+  let v = CZ_MEMO.get(k);
+  if(v === undefined){
+    v = critZoneCalc(zoneLow, zoneHigh, temp, level, trait, lit);
+    if(v && MEMO_FREEZE) Object.freeze(v);
+    if(CZ_MEMO.size > 2000000) CZ_MEMO.clear();
+    CZ_MEMO.set(k, v);
+  }
+  return v;
+}
+function critZoneCalc(zoneLow, zoneHigh, temp, level, trait, lit){
   let lo = Infinity, hi = -Infinity;
   for(const s of SKILLS){
     if(!s.crit || s.lv > level) continue;
-    const r = (massIdx === undefined) ? getRollCandidates(s, temp, trait, false)
-                                      : rollsForMass(s, temp, trait, massIdx);
+    const r = getRollCandidates(s, temp, trait, lit);
     if(!r) continue;
     const a = zoneHigh - 2*r[0];     // この位置以上なら会心で届く
     const b = zoneHigh - r[r.length-1];       // この位置以下ならはみ出さない
@@ -4605,7 +4742,7 @@ function tracedRolloutBody(ms0, f, t, cfg, first, out){
     // 渡された1手目(仕上げのやり直し)は、全マスがゾーン内でも打つ。必殺が残っていれば、その手も続ける
     if(!mv && boardDone(ms, cfg.trait)){ mv = hsEndMove(ms, fo, to, cfg, PARAMS); if(!mv) break; }
     if(to <= 0) break;
-    if(!mv){ mv = stratB(ms, fo, to, PARAMS, cfg); if(!mv || fo < mv.c) break; }
+    if(!mv){ mv = stratBRoll(ms, fo, to, cfg); if(!mv || fo < mv.c) break; }
     out.push({ key: mv.sk.name + '|' + mv.tg.join(','),
                name: mv.sk.name, tg: mv.tg.slice(), temp: to,
                cost: mv.c, tempAfter: mv.nt, traitOn: !simFirstMove, mk: traitMark(to) });
@@ -4641,14 +4778,16 @@ function planTraces(ms0, cfg, first, i0, i1){
   const saved = simFirstMove;
   const seedBase = stateSeed(ms0, G.focus, G.temp) ^ 0x5bf03635;
   const traces = [];
-  for(let i = i0; i < i1; i++){
-    simFirstMove = isStartState();
-    MC_RNG = mcRand((seedBase + Math.imul(i, 2654435761)) | 0);
-    const out = [];
-    tracedRollout(ms0, G.focus, G.temp, cfg, first, out);
-    traces.push(out);
-  }
-  MC_RNG = Math.random;
+  sbMemoBegin(ms0, cfg);
+  try{
+    for(let i = i0; i < i1; i++){
+      simFirstMove = isStartState();
+      MC_RNG = mcRand((seedBase + Math.imul(i, 2654435761)) | 0);
+      const out = [];
+      tracedRollout(ms0, G.focus, G.temp, cfg, first, out);
+      traces.push(out);
+    }
+  }finally{ MC_RNG = Math.random; sbMemoEnd(); }
   simFirstMove = saved;
   return traces;
 }
