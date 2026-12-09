@@ -4144,9 +4144,12 @@ function stratB0(ms,f,t,P,cfg){
 //   片方だけ大成功 13局対9局(z=+0.85)。はっきりした差ではない。同じ時間で進んだ局数は 8 手の約3分の2(1手が重くなる)。
 //   同じ時に試した 乗り換えの基準 t 0.3 は 100局で 57.0% → 55.0%(7局対9局、z=−0.50)で、入れていない。
 //   候補16・試し打ち480回・独走の基準0.5・足す回数240回・t 0.3 を全部入れた版は 100局で 57.0% → 52.0%(20局対25局、z=−0.75)、重さ約1.5倍。
-const MC_K = 12, MC_S = 640, MC_GATE = 0.2, MC_TH = 0.5;
+// 2026-12-09(V5.70、利用者「先読みの640回を960回にしよう」): 試し打ち 640 → 960 回。足し打ちの上限 1280 回はそのまま
+//   (利用者が「960回+足して1280回まで」を選んだ)。足す量は「S 回、ただし上限まで」にした(mcMore)。前は S 回ずつで、
+//   960 + 960 が上限を超えて一度も足せなくなるため。試し打ち 640・1280 回の品の動きは前と同じ。
+const MC_K = 12, MC_S = 960, MC_GATE = 0.2, MC_TH = 0.5;
 // 際どい候補にだけ試し打ちを重ねる(race、既定 1280。0 なら重ねない)。最初の S 回で、基準(候補0)との差の t が raceLo を超えた候補だけに、
-// S 回ずつ試行を足していく(1候補あたり合計 race 回まで)。足すたびに t が raceLo 以下に落ちた候補は外し、一番良い t が raceHi 以上になるか、
+// S 回ずつ試行を足していく(1候補あたり合計 race 回まで。最後は上限までの残りだけ足す)。足すたびに t が raceLo 以下に落ちた候補は外し、一番良い t が raceHi 以上になるか、
 // 残る候補が無くなるか、上限に着いたらやめて、t > th の中で t が一番大きい候補を選ぶ。
 // 640回の見積もりは誤差が±2.5pt ほどあり、候補が7つあると、本当は差が無くても約7割の局面で誤差だけで t > 0.5 の候補が出る。
 // 例: まおうの錬金ランプの1900℃(全マス0、毎局同じ局面)で、超4連打ち(3600回の平均 60.3%)を捨てて左右打ち AB(57.1%)を選んでいた。
@@ -4181,9 +4184,11 @@ function mcMore(pool, sd, sd2, S){
   let bt = -Infinity; const live = [];
   for(let a = 1; a < pool.length; a++){ const t = mcT(sd, sd2, a, S); if(t > c.raceLo){ live.push(a); if(t > bt) bt = t; } }
   if(!live.length || bt >= c.raceHi) return null;
-  const grow = live.filter(a => S[a] + c.S <= c.race);
+  // S 回ずつ足す。ただし上限(race)を超える分は足さない(960 回なら 320 回足して 1280 回で止める)
+  const grow = live.filter(a => S[a] < c.race);
   if(!grow.length) return null;
-  return { act: grow, from: S[grow[0]], to: S[grow[0]] + c.S };
+  const from = S[grow[0]], act = grow.filter(a => S[a] === from);
+  return { act, from, to: Math.min(c.race, from + c.S) };
 }
 const MC_CHUNK = 32;                 // この件数ごとに描画へ譲る
 let RANK = null;
