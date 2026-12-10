@@ -33,7 +33,9 @@ const MCPool = (function(){
   }
   function init(){
     if(workers || disabled) return;
-    if(typeof Worker === 'undefined'){ disabled = true; return; }
+    // 表の上限: Worker があれば予算を Worker の数で分け、無ければ画面側で計算するので予算を全部使う(engine.js の ldpBudgetMB)
+    if(typeof Worker === 'undefined'){ disabled = true; LDP_CACHE_MAX = ldpBudgetMB(1) * 1048576; return; }
+    LDP_WORKER_MB = ldpBudgetMB(size());
     try{
       workers = [];
       for(let k = 0; k < size(); k++){
@@ -49,6 +51,7 @@ const MCPool = (function(){
   function shutdown(){
     if(workers) workers.forEach(w => { try{ w.terminate(); }catch(e){} });
     workers = null; disabled = true;
+    LDP_CACHE_MAX = ldpBudgetMB(1) * 1048576;    // 以降は画面側で計算するので、Worker の分の予算を回す
   }
 
   // 1つの Worker に試行 j0〜j1-1 を頼む
