@@ -706,7 +706,14 @@ const ITEM_MC = {
 //   kagayaki 75・amatsuyu 70・hidane 85・kimonsho 75・bloom 65・orb 75・yumon 40・kajihammer 85・maoulamp 70・
 //   守護竜のつるぎ 55・はやぶさの剣改 60・聖域の額当て 70・あくまの錬金ツボ 80・光の錬金ツボ 85・光のフライパン 85・聖域のこて 70・
 //   聖域の闘衣下 70・光の錬金ランプ 70。
-const PRESET_RATES = {};
+// V5.80(2026-12-10)から、実戦の記録(利用者が集めた対局の記録)で十分な局数がある商材は、その大成功率を目安にする(利用者の指示)。
+//   数えたのは、職人Lv80・光のハンマー★3 で、結果(大成功・成功・失敗)を選んだ局(途中でやめた局は入れない)。100局以上の商材だけ。
+//   記録は V1〜V5.70 の各版のものが混ざる(多いのは V5.20〜V5.30)。5%刻み(ちょうど中間は低い方)。
+//     超ようせいのひだね 81.3%(304局 76〜85%・端末10)/ 超あまつゆのいと 73.2%(377局 69〜77%・端末9)/
+//     あくまの錬金ツボ 78.0%(141局 70〜84%・端末1)
+//   100局に届かなかった商材(参考): 機甲兵のよろい上 52.8%(72局・端末1)。Lv75以上まで広げると 虹色のオーブ 73.7%(95局)・
+//     まおうの錬金ランプ 71.9%(57局)。
+const PRESET_RATES = { hidane: 80, amatsuyu: 75, 'あくまの錬金ツボ': 80 };
 for(const k of Object.keys(PRESET_RATES)) if(PRESETS[k]) PRESETS[k].rate = PRESET_RATES[k];
 // 先読みをしない打ち方(貪欲)の大成功率(%)。商材の選択欄に「簡易 ◯%」と薄い字で出す参考値(利用者の指示)。
 // 先読みありの目安(PRESET_RATES)は実際に近い値、こちらは全商材を速く測れる簡易の値。先読みが無い分、多くの商材で低めに出る。
@@ -856,6 +863,14 @@ function getPassiveCritPercent(level){
   if(level>=30) p += 0.3;
   return p;
 }
+// 上乗せが重なる時の補正(倍率に足す)。実戦の記録(2026-12-10 までの2427局・会心かどうかが分かる打撃 48571回)から測った
+// 基礎の会心率に対する倍率: 上乗せなし 1.01(95%の範囲 0.96〜1.05)・+400% だけ 4.88(4.63〜5.13)・+600% だけ 6.97(6.76〜7.21)・
+// 両方 10.01(9.46〜10.51)。両方の時だけ、足した 11倍から外れていた(点灯マス×ねらい系 1070回・会心ターン×ねらい系 300回)。
+// 測り方: 値で会心かどうかを区別できない打撃(会心でも非会心でも出る値)を落とすと、ねらい系は非会心の方が多く落ちて
+// 会心率が高く出る(落とすだけの集計では ねらい系が約1.15〜1.27倍に見えた)。そこで、打つ前の値・7通りのロール・ゾーン
+// (理想値はゾーン内で一様)から、会心なら区別できる値・非会心なら区別できる値・どちらとも取れる値になる確率を打撃ごとに求め、
+// 3つの起こり方の尤度で倍率を推定した(当てはめた倍率で予想した3つの数は、どの区分でも実際の数とほぼ一致)。
+const CRIT_STACK = -1.0;
 let LIT_BONUS = 4.0;        // 点灯マスの会心率ボーナス(+400%)。利用者の情報(+500%は有り得ない)。公開された実測値は無い。
 function computeCritRate(skill, level, hammerId, star, trait, temp, isLit){
   const passive = getPassiveCritPercent(level);
@@ -875,7 +890,9 @@ function computeCritRate(skill, level, hammerId, star, trait, temp, isLit){
   // tools/log-collector.gs(会心率の集計)と tools/crit-report.js。
   const litBonus  = (trait==='kaishin' && isLit && (st.mod400 || st.mod200) && active) ? LIT_BONUS : 0;
   const naraiBonus = skill && skill.crit ? 6.0 : 0;
-  const finalPct = base * (1 + traitBonus + litBonus + naraiBonus);
+  // +400%(会心ターン・点灯マス)と ねらい系の +600% が重なる時は、足した 11倍ではなく 10倍(CRIT_STACK)
+  const stack = (traitBonus + litBonus) > 0 && naraiBonus > 0 ? CRIT_STACK : 0;
+  const finalPct = base * (1 + traitBonus + litBonus + naraiBonus + stack);
   return Math.max(0, Math.min(1, finalPct/100));
 }
 

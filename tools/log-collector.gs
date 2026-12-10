@@ -209,7 +209,9 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
     if(cur) cur[st.mass] = null;                                 // 同じマスの値は1回だけ数える
     if(!h || h.skip || h.sure || h.start || CRIT_SKIP.indexOf(h.sk) >= 0 || typeof st.crit !== 'boolean') continue;
     const sit = sitOf(h.t, h.lit), cls = CRIT_AIM.indexOf(h.sk) >= 0 ? 'ねらい系' : 'それ以外';
-    const mult = 1 + (sit === '会心ターン' ? 4 : 0) + (sit === '点灯' ? 4 : 0) + (cls === 'ねらい系' ? 6 : 0);
+    // +400% と ねらい系の +600% が重なる時は 10倍(engine.js の CRIT_STACK。V5.80 から)
+    const mult = 1 + (sit === '会心ターン' ? 4 : 0) + (sit === '点灯' ? 4 : 0) + (cls === 'ねらい系' ? 6 : 0)
+               + (sit !== 'ふつう' && cls === 'ねらい系' ? -1 : 0);
     pend.push({ sit, cls, crit: st.crit, base, cr: h.cr !== undefined ? h.cr : Math.min(1, base * mult),
                 both: h.both, isNew: h.cr !== undefined });
   }
