@@ -1457,7 +1457,7 @@ function load(){
 // 種類の並びは engine.js の CRAFT_ITEMS(参照元のデータの順)。種類の中の商材は作成レベルの高い順
 // (利用者の指示。同じレベルは CRAFT_ITEMS の順)。開いた時は今の商材の種類の一覧から始め、
 // 上の道しるべで前の段に戻る。大成功率の目安(PRESETS の rate)がある商材は、名前の横に出す。
-// 目安をまだ測っていない商材は「検証中」と出す(利用者の指示)。
+// 目安をまだ測っていない商材は「検証中」と出す(利用者の指示)。V5.80 から、目安は実戦の記録の大成功率(engine.js の PRESET_RATES)。
 // その下に、先読みをしない打ち方(貪欲)で測った率を「簡易 ◯%」と薄い字で出す(PRESETS の greedy。全商材にある。利用者の指示)。
 // 先読みの目安は実際に近い値、簡易は参考値(先読みが無い分、多くの商材で目安より低い)。
 const PICK_JOBS = ['武器', '防具', '道具'];
@@ -1530,7 +1530,7 @@ function renderPicker(){
     h = '<div class="pk-list">' + ks.map(k => itemBtn(k, false)).join('') + '</div>';
     // 見方は1行にまとめる(「検証中」はそのままで分かるので説明しない)
     const notes = [];
-    if(ks.some(k => typeof PRESETS[k].rate === 'number')) notes.push('約◯%=大成功率の目安');
+    if(ks.some(k => typeof PRESETS[k].rate === 'number')) notes.push('約◯%=実戦の大成功率');
     if(ks.some(k => typeof PRESETS[k].greedy === 'number')) notes.push('簡易=先読みなしの参考値');
     if(notes.length) h += `<div class="pk-note">${notes.join(' / ')}(Lv80・光★3)</div>`;
   }
