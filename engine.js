@@ -1099,6 +1099,23 @@ const LDP_SCALE = 65535, LDP_INV = 1 / 65535;
 //   上限 24MB では、戻りの地金(表が大きい)で作り直しを繰り返していた。4GB にすると 奇跡の鍛冶ハンマー 100局が約8分 → 19秒、
 //   記録は全局同じ(奇跡の鍛冶ハンマー・虹色のオーブ 各300局で確かめた)。1本の処理のメモリは最大 190MB ほど。
 let LDP_CACHE_MAX = 24 * 1048576;
+// アプリの上限(2026-12-10、利用者「スマホでブラウザページを読み込むときのメモリ量から考えて安全値で設定できるなら上限引き上げてもいい」)。
+// ページ全体の予算を、表を持つ Worker の数で分ける(1つあたり 24MB 以上)。表は Worker ごとに持つため。
+// ・スマホ: 合計 192MB。前の最悪(Worker 8つ × 24MB)と同じで、これを超えない。iPhone は Worker が少ない(WebKit は報告する
+//   コア数を抑える)ので、1つあたりは前より大きくなる。iPhone のページの処理は約 1.5GB を超えると強制終了される(RAM の少ない機種は
+//   もっと低い。WebKit の開発者のコメント)。Android は端末全体のメモリが足りなくなると終了される(決まった上限は無い)。
+// ・パソコン: 端末のメモリ(deviceMemory、Chrome 系だけ。最大 8)× 64MB、分からなければ 384MB。
+// 上限を変えても、表を捨てて作り直すかどうかが変わるだけで、選ぶ手は変わらない。
+function ldpBudgetMB(nWorkers){
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  const ua = (nav && nav.userAgent) || '';
+  const mobile = !!(nav && ((nav.userAgentData && nav.userAgentData.mobile) || /iPhone|iPad|iPod|Android|Mobile/.test(ua) ||
+                            (/Macintosh/.test(ua) && nav.maxTouchPoints > 1)));
+  const dm = nav && nav.deviceMemory;
+  const total = mobile ? 192 : (dm ? Math.min(512, dm * 64) : 384);
+  return Math.max(24, Math.floor(total / Math.max(1, nWorkers)));
+}
+let LDP_WORKER_MB = 0;                   // Worker の上限(mc-pool.js が決めて mcSnapshot で渡す。0 なら変えない)
 const LDP_CACHE_TEST_MB = 4096;
 const LDP_HIT_IDS = ['tataku', 'tekagen', 'nibai', 'sanbai', 'nerai', 'reppuu', 'yowanerai'];
 const LDP_CACHE = new Map();
@@ -1153,6 +1170,26 @@ function ldpTable(L, H, a, cfg, gapMax = LDP_GMAX){
   return tb;
 }
 const ldpIdx = (ti, g) => ti * (LDP_GMAX + 1) + g;
+// 表の1層(集中力1つ分)の持ち方(2026-12-10、メモリを減らすため。値は前と同じ):
+// 温度ごとの行の末尾に続く0は持たない。d に行を詰めて並べ、o[温度] が行の始まり、n[温度] が行の長さ。長さより先は0。
+// 末尾の0は 戻りの地金で約4割、ほかで約7%あった(残り距離が遠すぎて、その集中力では届かない所)。
+// 前の持ち方の添字(温度 × 行の幅 + 残り)で読む時は ldpFlat を使う。
+function ldpPack(full, st){
+  const o = new Int32Array(LDP_NT), n = new Int32Array(LDP_NT);
+  let sum = 0;
+  for(let ti = 0; ti < LDP_NT; ti++){
+    let last = 0;
+    for(let g = st - 1; g >= 0; g--) if(full[ti * st + g]){ last = g + 1; break; }
+    o[ti] = sum; n[ti] = last; sum += last;
+  }
+  const d = new Uint16Array(sum);
+  for(let ti = 0; ti < LDP_NT; ti++) d.set(full.subarray(ti * st, ti * st + n[ti]), o[ti]);
+  return { d, o, n, st, bytes: d.byteLength + o.byteLength + n.byteLength };
+}
+// 温度 ti・残り g の値(0〜65535)
+function ldpV(V, ti, g){ return g < V.n[ti] ? V.d[V.o[ti] + g] : 0; }
+// 前の持ち方の添字で読む
+function ldpFlat(V, idx){ const ti = (idx / V.st) | 0; return ldpV(V, ti, idx - ti * V.st); }
 // 手 act を、温度 ti・残り g・集中力 F で打った時の価値
 function ldpQ(tb, act, ti, g, F){
   const row = act.rows[ti];
@@ -1162,23 +1199,24 @@ function ldpQ(tb, act, ti, g, F){
 }
 function ldpQRow(tb, row, V2, g){
   const stride = tb.gapMax + 1;
-  if(!row.r) return V2[row.nti * stride + g] * LDP_INV;
+  if(!row.r) return ldpV(V2, row.nti, g) * LDP_INV;
   const L = tb.L, H = tb.H, c = L - g, r = row.r, cr = row.cr, nti = row.nti;
+  const d = V2.d, o = nti < 0 ? 0 : V2.o[nti], n = nti < 0 ? 0 : V2.n[nti];   // 行の長さより先は0
   let s = 0;
   for(let k = 0; k < r.length; k++){
     const v = c + r[k], v2 = c + 2*r[k];
-    const a = v > H ? 0 : (v >= L ? tb.pIn[v - L] : (nti < 0 ? 0 : V2[nti * stride + L - v] * LDP_INV));
-    const b = v2 >= L ? (v2 >= H ? 1 : tb.pCrit[v2 - L]) : (nti < 0 ? 0 : V2[nti * stride + L - v2] * LDP_INV);
+    const a = v > H ? 0 : (v >= L ? tb.pIn[v - L] : (nti < 0 ? 0 : (L - v < n ? d[o + L - v] : 0) * LDP_INV));
+    const b = v2 >= L ? (v2 >= H ? 1 : tb.pCrit[v2 - L]) : (nti < 0 ? 0 : (L - v2 < n ? d[o + L - v2] : 0) * LDP_INV);
     s += (1 - cr) * a + cr * b;
   }
   return s / r.length;
 }
 function ldpEnsure(tb, F){
   if(tb.V.length > F) return;
-  const stride = tb.gapMax + 1, best = new Float64Array(stride);
+  const stride = tb.gapMax + 1, best = new Float64Array(stride), arr = new Uint16Array(LDP_NT * stride);
   while(tb.V.length <= F){
-    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * stride);
-    tb.V.push(arr); tb.bytes += arr.byteLength;   // 消費は1以上なので、同じ集中力の値は参照しない
+    const Fc = tb.V.length;
+    arr.fill(0);                                   // 消費は1以上なので、作っている層は参照しない
     for(let ti = 0; ti < LDP_NT; ti++){
       best.fill(0);
       for(const act of tb.acts){
@@ -1192,6 +1230,8 @@ function ldpEnsure(tb, F){
       }
       for(let g = 1; g < stride; g++) arr[ti*stride+g] = Math.round(best[g]*LDP_SCALE);
     }
+    const lay = ldpPack(arr, stride);
+    tb.V.push(lay); tb.bytes += lay.bytes;
   }
 }
 // ---- 戻りの地金の版 ----
@@ -1206,8 +1246,8 @@ const LDP_GM_M = LDP_GMAX + 16, LDP_OM = 90;
 function ldpAtM(tb, V2, nti, c){
   if(c >= tb.L && c <= tb.H) return tb.pIn[c - tb.L];
   if(nti < 0) return 0;
-  if(c < tb.L){ const g = tb.L - c; return g <= tb.GM ? V2[nti * tb.S + g] * LDP_INV : 0; }
-  const o = c - tb.H; return o <= LDP_OM ? V2[nti * tb.S + tb.GM + o] * LDP_INV : 0;
+  if(c < tb.L){ const g = tb.L - c; return g <= tb.GM ? ldpV(V2, nti, g) * LDP_INV : 0; }
+  const o = c - tb.H; return o <= LDP_OM ? ldpV(V2, nti, tb.GM + o) * LDP_INV : 0;
 }
 // 戻りを入れた価値。md は着いた温度が200の倍数か。ゾーン内と値0のマスには戻りが起きない
 function ldpAfterM(tb, V2, nti, md, c){
@@ -1258,10 +1298,10 @@ function ldpEnsureM(tb, F){
   if(tb.V.length > F) return;
   const cache = new Map();
   const smOf = F2 => { let x = cache.get(F2); if(!x){ x = ldpSmoothM(tb, tb.V[F2]); cache.set(F2, x); } return x; };
-  const best = new Float64Array(tb.S);
+  const best = new Float64Array(tb.S), arr = new Uint16Array(LDP_NT * tb.S);
   while(tb.V.length <= F){
-    const Fc = tb.V.length, arr = new Uint16Array(LDP_NT * tb.S);
-    tb.V.push(arr); tb.bytes += arr.byteLength;
+    const Fc = tb.V.length;
+    arr.fill(0);
     for(let ti = 0; ti < LDP_NT; ti++){
       best.fill(0);
       for(const act of tb.acts){
@@ -1277,6 +1317,8 @@ function ldpEnsureM(tb, F){
       }
       for(let p = 1; p < tb.S; p++) arr[ti*tb.S+p] = Math.round(best[p]*LDP_SCALE);
     }
+    const lay = ldpPack(arr, tb.S);
+    tb.V.push(lay); tb.bytes += lay.bytes;
     cache.delete(Fc - 40);                            // 消費は多くても30ほどなので、古い層の前計算は捨てる
   }
 }
@@ -2955,7 +2997,7 @@ function allocatedFinish(ms, f, t, cfg, current){
     const value = (n, dist, focus) => {
       const row = table[n].V[focus];
       let q = 0;
-      for(const [gap, p] of dist.pending) q += p * row[base + gap];
+      for(const [gap, p] of dist.pending) q += p * ldpFlat(row, base + gap);
       return q * LDP_INV;
     };
     let split = 0;
@@ -3066,7 +3108,7 @@ function triFinishMove(ms, f, t, P, cfg, current){
       usedTable = true;
       const row = tb.V[left];
       let cdf = 0;
-      for(const [gap,p] of out.pending) cdf += p * row[ldpIdx(ti,gap)] * LDP_INV;
+      for(const [gap,p] of out.pending) cdf += p * ldpFlat(row, ldpIdx(ti,gap)) * LDP_INV;
       cdf = Math.max(prev,cdf);
       pdf.push(cdf-prev);
       prev = cdf;
@@ -3214,7 +3256,7 @@ function pairFinishMove(ms, f, t, P, cfg, current){
       for(let y = 0; y <= MAX_ERR && x + y <= th; y++) q += da.done[x] * db.done[y] * budget[th - x - y];
     }
     const F = Math.min(f - mv.c, P.ldpF || 120), ti = mv.nt / 50 - 1;
-    const at = (tb, focus, gap) => tb.V[focus][mod ? ti * tb.S + gap : ldpIdx(ti,gap)];
+    const at = (tb, focus, gap) => ldpFlat(tb.V[focus], mod ? ti * tb.S + gap : ldpIdx(ti,gap));
     const remaining = (m, pending, done) => {
       if(!pending.size || F <= 0) return 0;
       const weights = new Array(MAX_ERR + 1).fill(0);
@@ -4254,7 +4296,7 @@ function mcRand(a){
 // 開始直後の判定(simFirstMove が null)と候補を集めている時(RANK)は覚えない。
 // 1局面あたり 100〜200 バイトほど。上限を超えたら全部捨てて覚え直す(結果は変わらない)。
 // 当たりは試行の中の局面の約2割(古代鏡の大盾、1局で数万局面)。設定が変わるのは1局で数回なので、上限には届かない。
-let SB_MEMO_MAX = 600000;
+let SB_MEMO_MAX = 150000;               // 約 20MB。1局で覚えるのは数万局面なので、当たりはほぼ変わらない
 let SB_CTX = null, SB_MEMO = new Map(), SB_ON = false;
 const SB_HIT = { hit: 0, miss: 0 };
 function sbMemoBegin(ms, cfg){
@@ -4452,7 +4494,7 @@ async function stratMCAsync(ms, f, t, P, cfg, onProgress){
 function mcSnapshot(){
   return { G: { trait:G.trait, posts:G.posts, temp:G.temp, focus:G.focus, masses:G.masses, level:G.level,
                 hammerId:G.hammerId, star:G.star, kotsu:G.kotsu, preset:G.preset },
-           lit: litMassIndex, simFirstMove, hs: HS, prev: PREV_SK };
+           lit: litMassIndex, simFirstMove, hs: HS, prev: PREV_SK, ldpMB: LDP_WORKER_MB };
 }
 function mcRestore(snap){
   Object.assign(G, snap.G);
@@ -4460,6 +4502,7 @@ function mcRestore(snap){
   HS = snap.hs || 0;
   PREV_SK = snap.prev || null;
   simFirstMove = snap.simFirstMove;
+  if(snap.ldpMB > 0) LDP_CACHE_MAX = snap.ldpMB * 1048576;   // Worker の表の上限(ldpBudgetMB)
   setActiveMask(G.masses.map(m => !m.off));
   applyThreshold();
 }
@@ -4684,7 +4727,7 @@ function critZoneRange(zoneLow, zoneHigh, temp, level, trait, massIdx){
   if(v === undefined){
     v = critZoneCalc(zoneLow, zoneHigh, temp, level, trait, lit);
     if(v && MEMO_FREEZE) Object.freeze(v);
-    if(CZ_MEMO.size > 2000000) CZ_MEMO.clear();
+    if(CZ_MEMO.size > 200000) CZ_MEMO.clear();
     CZ_MEMO.set(k, v);
   }
   return v;
