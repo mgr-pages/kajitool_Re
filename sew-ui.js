@@ -273,10 +273,15 @@ function turnReady(){
   return t && t.power && (!t.needRegen || t.regen) && (!t.needGlow || t.glow !== null);
 }
 // 入力がそろったらターンを始めて、推奨手を計算する
-// 1手目は鍛冶と同じく「推奨手を計算」を押してから(force)。開始時の針の効果などを先に入れられるように
+// 1手目は「推奨手を計算」を押してから(force)。開始時の針の効果などを先に入れられるように
 function maybeStartTurn(force){
   if(S.phase !== 'turn' || !turnReady()){ renderAll(); save(); return; }
   if(S.g.turn === 0 && force !== true){ renderAll(); save(); return; }
+  const t = S.turnIn;
+  if(t.needGlow) t.glowForced = S.g.forced;
+  startEnteredTurn();
+}
+function startEnteredTurn(){
   const t = S.turnIn;
   SEW.startTurn(S.g, cfgOf(), { power: t.power, shiftCrit: t.shiftCrit,
     regen: t.regen, glow: t.glow === null ? -1 : t.glow });
@@ -285,19 +290,29 @@ function maybeStartTurn(force){
   calcRec();
 }
 let CALC_SEQ = 0;
-function calcRec(){
+async function calcRec(){
   // 計算の前に保存する(最後の値を入れてすぐ閉じても、入れた値とターンの進みが残るように。開き直した時は起動の処理が計算し直す)
-  S.rec = null; renderAll(); save();
-  const g = S.g, my = ++CALC_SEQ;
+  S.rec = null;
+  const my = ++CALC_SEQ;
   setBusy(true);
-  AI.choose(g, cfgOf()).then(m => {
+  renderAll(); save();
+  try{
+    const m = await AI.choose(SEW.cloneGame(S.g), cfgOf());
     if(my !== CALC_SEQ) return;
-    S.rec = m; setBusy(false); renderAll(); save();
-  });
+    S.rec = m;
+  } catch(e){
+    if(my !== CALC_SEQ) return;
+    console.warn('裁縫の計算に失敗しました', e);
+  }
+  setBusy(false); renderAll(); save();
 }
 function setBusy(on){
   const b = document.getElementById('calcBtn');
-  if(b){ b.classList.toggle('busy', on); if(on){ b.disabled = true; b.innerHTML = '<span class="btn-main">計算中…</span>'; } }
+  b.classList.toggle('busy', on);
+  if(on){
+    b.disabled = true; b._run = null;
+    b.innerHTML = '<span class="btn-main">計算中…</span><span class="calcbar" aria-hidden="true"><span></span></span>';
+  }
 }
 
 /* ===== 手を使った ===== */
@@ -474,6 +489,9 @@ function setCell(i, v, crit){
   const previous = S.obs[i] ?? (S.regenIn?.cell === i ? S.regenIn.remain : null) ?? rem(i);
   glintCell('sboard', i, previous, v);
   if(S.phase === 'input'){
+    const before = S.midare ? {
+      move: S.move, pend: S.pend.slice(), obs: { ...S.obs }, regenIn: S.regenIn && { ...S.regenIn }
+    } : null;
     const rg = S.regenIn && S.regenIn.cell === i ? S.regenIn : null;
     if(rg && regenOnly(i)){
       // 縫っていないマスが戻った: 戻った後の値(次のターンの始めに入れる。enterTurn)
@@ -489,7 +507,10 @@ function setCell(i, v, crit){
     if(S.midare && midareLeft() <= 0) addRegenPend();
     closeNum();
     if(S.pend.length){ renderAll(); save(); openCell(S.pend[0].i); return; }
-    if(S.midare){ renderAll(); save(); return; }       // みだれぬいは「入力おわり」を押すまで待つ
+    if(S.midare){
+      if(!midareComplete()){ renderAll(); save(); return; }
+      pushUndo(before);  // 自動で進んだ直後は、最後の1件だけ入れ直せる
+    }
     finishMove(); return;
   }
   // 手直し(ゲームとずれた時): その場で残りを書き換える
@@ -500,10 +521,10 @@ function setCell(i, v, crit){
 // みだれぬいで当たるマスの数(マスの数が4より少なければ全マス)と、まだ入れていないマスの数
 function midareNeed(){ return Math.min(SEW.SKILL.midare.muls.length, S.g.n); }
 function midareLeft(){ return midareNeed() - Object.keys(S.obs).length; }
-function midareDone(){
-  // 当たったマス(と、当たっていないマスが戻った時はその値)を全部入れるまでは終われない
-  if(!S.midare || midareLeft() > 0 || S.pend.length || regenWait()) return;
-  finishMove();
+function midareComplete(){
+  const r = S.regenIn;
+  return S.midare && midareLeft() === 0 && !S.pend.length && !regenWait()
+    && (!r || r.none || (r.cell !== undefined && r.remain !== null));
 }
 // 盤面・集中力を手直しした後: 計算し直す
 function afterEdit(){
@@ -527,11 +548,28 @@ function setPower(p, shiftCrit){
   closePower();
   const sc = p === 'critx2' ? (shiftCrit === null ? !!(S.g.forced) : shiftCrit) : false;
   if(S.phase === 'turn'){ S.turnIn.power = p; S.turnIn.shiftCrit = sc; S.turnIn.sure = true; S.turnIn.picked = true; maybeStartTurn(); return; }
-  if(S.phase === 'move'){ S.g.power = p; S.g.shiftCrit = sc; S.g.randomCrit = p === 'critx2' && !sc; SewLog.ev('fixPower', { power: p }); calcRec(); }
+  if(S.phase === 'move'){
+    S.g.power = p; S.g.shiftCrit = sc; S.g.randomCrit = p === 'critx2' && !sc;
+    SewLog.ev('fixPower', { power: p }); calcRec();
+  }
+}
+function canPickGlow(i){ return rem(i) >= SEW.P.yellow + 1; }
+function canRepickGlow(){
+  return S.phase === 'move' && S.turnIn?.needGlow && S.turnIn.t === S.g.turn + 1;
 }
 function setGlow(i){
-  if(!S.turnIn) return;
-  S.turnIn.glow = i; maybeStartTurn();
+  const t = S.turnIn;
+  if(!t || !t.needGlow || i === t.glow || (i !== -1 && !canPickGlow(i))) return;
+  if(S.phase === 'turn'){ t.glow = i; maybeStartTurn(); }
+  else if(canRepickGlow()){
+    t.glow = i;
+    t.power = S.g.power; t.shiftCrit = S.g.shiftCrit;
+    // 光布のターン開始で消費する強さの指定を戻してから、同じ番を適用し直す。
+    // 集中力やマスの手直しなど、その番に入れた値はそのまま使う。
+    S.g.started = false;
+    if(t.glowForced !== undefined) S.g.forced = t.glowForced;
+    startEnteredTurn();
+  }
 }
 // 戻った後の残りの候補(戻る量は 12〜16。縫った量より多くは戻らない)
 function regenValues(i){ return [...new Set(SEW.P.regen.map(a => rem(i) + Math.min(a, S.g.cum[i])))].sort((a, b) => b - a); }
@@ -569,7 +607,7 @@ function noRegen(){
 /* ===== 別の手 ===== */
 let OTHER = null;
 function openOther(){
-  if(!S.g || S.phase !== 'move') return;
+  if(!S.g || S.phase !== 'move' || document.getElementById('otherBtn').disabled) return;
   OTHER = null;
   const g = S.g;
   const list = SEW.SKILLS.filter(sk => sk.lv <= S.level && (sk.kind !== 'muga' || (g.hsCharged && !g.hsUsed)));
@@ -601,8 +639,8 @@ function pickOther(id){
 function pickOtherCell(r, c){ const id = OTHER; closeOther(); useMove({ skill: id, anchor: { r, c } }); }
 
 /* ===== 取り消し ===== */
-function pushUndo(){
-  S.undo.push({ g: SEW.cloneGame(S.g), phase: S.phase, turnIn: S.turnIn ? Object.assign({}, S.turnIn) : null, rec: S.rec });
+function pushUndo(input){
+  S.undo.push({ g: SEW.cloneGame(S.g), phase: S.phase, turnIn: S.turnIn ? { ...S.turnIn } : null, rec: S.rec, input });
   if(S.undo.length > 30) S.undo.shift();
 }
 function undoLast(silent){
@@ -629,12 +667,17 @@ function undoLast(silent){
   }
   S.g = u.g; S.g.recipe = recipeOf(S.recipeId);
   S.phase = u.phase; S.turnIn = u.turnIn; S.rec = u.rec; S.move = null; S.pend = []; S.obs = {}; S.midare = false; S.regenIn = null;
-  if(!silent) SewLog.ev('undo', {});
+  if(u.input){
+    S.midare = true;
+    Object.assign(S, u.input);
+  }
+  if(!silent) SewLog.ev('undo', u.input ? { input: true } : {});
   closeNum();
   // 計算中に戻した時は、戻す前の局面で始めた計算の結果を捨てる(戻した局面に古い推奨が付かないように)
   CALC_SEQ++; setBusy(false);
   if(S.phase === 'move' && !S.rec){ calcRec(); return; }
   renderAll(); save();
+  if(u.input && S.pend.length) openCell(S.pend[0].i);
 }
 
 /* ===== 結果・リセット ===== */
@@ -683,6 +726,7 @@ function openPicker(){
   document.getElementById('pkSearch').value = '';
   renderPicker();
   openCraftSheet('pickModal');
+  document.querySelector('#pickModal .pad').scrollTop = 0;
 }
 function closePicker(){ closeCraftSheet('pickModal'); }
 function bandOf(r){ const b = Math.floor((r.equipLevel - 1) / 10); return [b * 10 + 1, b * 10 + 10]; }
@@ -705,9 +749,9 @@ function renderPicker(){
     : `<span class="pk-crumb now">${CAT_JA[PICK.cat]}</span>`);
   if(PICK.band) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
   crumbs.innerHTML = cr.join('');
+  const recent = S.recent.some(id => id !== S.recipeId)
+    ? `<section class="pk-recent"><h3>最近</h3><div class="pk-list">${S.recent.map(id => recipeBtn(recipeOf(id))).join('')}</div></section>` : '';
   if(!PICK.cat){
-    const recent = S.recent.some(id => id !== S.recipeId)
-      ? `<section class="pk-recent"><h3>最近</h3><div class="pk-list">${S.recent.map(id => recipeBtn(recipeOf(id))).join('')}</div></section>` : '';
     body.innerHTML = recent + '<div class="pk-grid categories">' + CAT_ORDER.map(c => {
       const n = SEW_RECIPES.filter(r => r.category === c).length;
       return `<button class="pk-btn" onclick="PICK.cat='${c}';renderPicker()">${CAT_JA[c]}<small>${n}件</small></button>`;
@@ -718,12 +762,12 @@ function renderPicker(){
   if(!PICK.band){
     const bands = new Map();
     for(const r of list){ const b = bandOf(r); const k = b[0]; bands.set(k, (bands.get(k) || 0) + 1); }
-    body.innerHTML = '<div class="pk-grid categories">' + [...bands.keys()].sort((a, b) => b - a).map(k =>
+    body.innerHTML = recent + '<div class="pk-grid categories">' + [...bands.keys()].sort((a, b) => b - a).map(k =>
       `<button class="pk-btn" onclick="PICK.band=[${k},${k + 9}];renderPicker()">装備Lv${k}〜${k + 9}<small>${bands.get(k)}件</small></button>`).join('') + '</div>';
     return;
   }
   const rs = list.filter(r => r.equipLevel >= PICK.band[0] && r.equipLevel <= PICK.band[1]).sort((a, b) => b.equipLevel - a.equipLevel || a.id - b.id);
-  body.innerHTML = `<div class="pk-list">${rs.map(recipeBtn).join('')}</div>`;
+  body.innerHTML = recent + `<div class="pk-list">${rs.map(recipeBtn).join('')}</div>`;
 }
 // レシピを選んだ。今と同じレシピなら何もしない(やり直す時は「最初から」)。
 // レベル・さいほう針・★をまだ選んでいなければ、縫い始める前に選んでもらう(閉じたら何も変えない)
@@ -864,7 +908,7 @@ function renderBoard(){
     }
   }
   // 盤のマスを選ぶ時(ターンの始めの光ったマス・再生したマス、手を使った直後の再生したマス)は、選べるマスだけを押せるようにする
-  const pick = pickable();
+  const pick = pickable(), repickGlow = canRepickGlow();
   const midareDoneSet = S.phase === 'input' && S.midare ? new Set(Object.keys(S.obs).map(Number)) : null;
   // みだれぬいで当たったマスを全部入れたら、ほかのマスは押せないようにする(入れたマスと、当たっていないのに戻ったマスは押して直せる)
   const midareFull = midareDoneSet && midareLeft() <= 0;
@@ -884,9 +928,10 @@ function renderBoard(){
     const off = (pick && !pick.has(i)) || mOff || inOff;
     const cls = ['scell', Math.abs(v) <= SEW.P.yellow ? 'yellow' : v < 0 ? 'red' : '',
                  tg.has(i) ? 'tg' : '', i === anchor ? 'anchor' : '', pend.has(i) ? 'pend' : '',
-                 pick ? (pick.has(i) ? 'pick' : 'dis') : '', midareDoneSet && midareDoneSet.has(i) ? 'done' : '',
+                 pick ? (pick.has(i) ? 'pick' : 'dis') : (repickGlow && i !== g.glow && canPickGlow(i) ? 'pick' : ''), midareDoneSet && midareDoneSet.has(i) ? 'done' : '',
                  mOff || inOff ? 'dis' : ''].filter(Boolean).join(' ');
-    const tags = (g.glow === i && S.phase !== 'turn' ? '<span class="tag glow">光</span>' : '') + (g.shitsuke[i] ? '<span class="tag shi">しつけ</span>' : '')
+    const glow = S.phase === 'turn' ? S.turnIn?.glow : g.glow;
+    const tags = (glow === i ? '<span class="tag glow">光</span>' : '') + (g.shitsuke[i] ? '<span class="tag shi">しつけ</span>' : '')
                + (i === rgCell ? '<span class="tag regen">再生</span>' : '');
     h += `<button class="${cls}" data-cell-index="${i}" onclick="tapCell(${i})"${off ? ' disabled' : ''}><span class="no">${i + 1}${pend.has(i) ? '<span class="in">入力</span>' : ''}</span><span class="rem">${prog(i, v)}</span><span class="goal">/${g.base[i]}</span>`
        + `${tags ? `<span class="tags">${tags}</span>` : ''}</button>`;
@@ -942,12 +987,13 @@ function pickable(){
     return new Set(g.base.map((b, i) => i).filter(i => g.cum[i] > 0 || hit.has(i)));
   }
   if(S.phase !== 'turn' || !t) return null;
-  if(t.needGlow && t.glow === null) return new Set(g.base.map((b, i) => i).filter(i => rem(i) >= SEW.P.yellow + 1));
+  if(t.needGlow) return new Set(g.base.map((b, i) => i).filter(canPickGlow));
   if(t.needRegen && !t.regen) return new Set(g.base.map((b, i) => i).filter(i => g.cum[i] > 0));
   return null;
 }
 function tapCell(i){
   if(!S.g) return;
+  if(canRepickGlow() && i !== S.g.glow && canPickGlow(i)){ setGlow(i); return; }
   if(S.phase === 'turn' && S.turnIn){
     const pick = pickable();
     if(pick){
@@ -979,10 +1025,10 @@ function moveText(m){
 function renderRec(){
   const el = document.getElementById('rec');
   const g = S.g;
-  if(!g){ el.innerHTML = ''; return; }        // レシピを選ぶことは主ボタン(「レシピを選ぶ」)で分かる
-  if(S.phase === 'turn'){ el.innerHTML = ''; return; }        // ターンの始めの入力は、下の欄と主ボタンで分かる
-  if(S.phase === 'input'){ el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(S.move)}</div></div>`; return; }
-  if(!S.rec){ el.innerHTML = '<div class="rec-empty">計算中…</div>'; return; }
+  if(!g){ paintCraftRec(el, ''); return; }        // レシピを選ぶことは主ボタン(「レシピを選ぶ」)で分かる
+  if(S.phase === 'turn'){ paintCraftRec(el, ''); return; }        // ターンの始めの入力は、下の欄と主ボタンで分かる
+  if(S.phase === 'input'){ paintCraftRec(el, `<div class="rec-main"><div class="rec-skill">${moveText(S.move)}</div></div>`); return; }
+  if(!S.rec){ paintCraftRec(el, ''); return; }
   const m = S.rec, sk = m.finish ? null : SEW.SKILL[m.skill];
   const cost = sk ? SEW.costOf(g, sk) : 0;
   // 理由は、読んで分かるもの(★3の範囲・集中力切れ・この後ずっと会心率2倍 など)だけを出す。
@@ -991,7 +1037,8 @@ function renderRec(){
   const stats = m.finish ? '' : `<div class="rec-stats"><span>消費 <b>${cost}</b></span></div>
       <div class="rec-after"><span>実行後</span><span>集中力 <b>${g.focus - cost}</b></span></div>`;
   const p = Number.isFinite(m.pStar3) ? `<div class="rec-p">★3 の見込み ${Math.round(m.pStar3 * 100)}%</div>` : '';
-  el.innerHTML = `<div class="rec-main"><div class="rec-skill">${moveText(m)}</div>${stats}${why ? `<div class="rec-sub">${why}</div>` : ''}${p}</div>`;
+  const key = m.finish ? 'finish' : JSON.stringify([m.skill, sk.target && m.anchor ? anchorCell(g, sk, m.anchor) : null]);
+  paintCraftRec(el, `<div class="rec-main"><div class="rec-skill">${moveText(m)}</div>${stats}${why ? `<div class="rec-sub">${why}</div>` : ''}${p}</div>`, key);
 }
 function renderInput(){
   const el = document.getElementById('inputPanel');
@@ -1041,8 +1088,9 @@ function syncPrimary(){
   const btn = document.getElementById('calcBtn');
   const ub = document.getElementById('undoBtn'), ob = document.getElementById('otherBtn');
   ub.style.display = S.undo.length ? '' : 'none';
-  if(btn.classList.contains('busy')) return;
+  ob.disabled = btn.classList.contains('busy');
   ob.style.display = S.g && S.phase === 'move' ? '' : 'none';
+  if(ob.disabled) return;
   let label = '', sub = '', run = null;
   if(!S.g){ label = 'レシピを選ぶ'; run = openPicker; }
   else if(S.phase === 'turn'){
@@ -1055,9 +1103,9 @@ function syncPrimary(){
     if(regenWait()){ label = '戻ったマスを選ぶ'; }
     else if(S.pend.length){ label = '結果を入力'; sub = `${cellName(S.pend[0].i)}` + (S.pend.length > 1 ? `・残り${S.pend.length}マス` : ''); run = () => openCell(S.pend[0].i); }
     else if(S.midare){
-      const left = midareLeft();
-      if(left > 0){ label = '当たったマスを入力'; sub = `${midareNeed() - left} / ${midareNeed()}`; }
-      else { label = '入力おわり'; run = midareDone; }
+      // 前の版で全件を入れた後に保存した局面は、そのまま入力を終えられる。
+      if(midareComplete()){ label = '入力おわり'; run = finishMove; }
+      else { label = '当たったマスを入力'; sub = `${midareNeed() - midareLeft()} / ${midareNeed()}`; }
     }
   } else if(S.phase === 'move'){
     if(S.rec){ label = S.rec.finish ? 'しあげた' : '使った'; run = () => useMove(S.rec); }

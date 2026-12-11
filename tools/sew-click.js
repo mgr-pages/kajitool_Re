@@ -16,8 +16,7 @@
      「マス◯ を選ぶ」)を出さない。値はゲームに見える戻った後の値を入れる。
      縫ったマスが戻った時はテンキーで入れ、ほかの値は候補のボタンにある(無ければ問題)。次のターンの始めに戻りを聞き直さない。
    ・光布: 光らないマスは押せない。
-   ・みだれぬい: 当たったマスを全部入れるまで主ボタンが押せず「n / 4」の数が合う。全部入れたら、ほかのマスは押せず入力も開かない
-     (当たっていないのに戻ったマスは、戻った後の値を入れ、押して直せる)。入れたマスは押して直せる。
+   ・みだれぬい: 当たったマスを全部入れるまで主ボタンが押せず、入力した数が合う。再生の値もそろったら自動で次のターンへ進む。
    ・1手目は主ボタンが「推奨手を計算」。
    ・推奨手の「ここ」の印と「マス◯ を選ぶ」は、縫うマスの1つで、そこを選べば特技の形がずれずに同じマスに当たる
      (たすきぬいなら左下・逆たすきぬいなら右下。2026-10-23 の報告: たすきぬいで縫わないマスを示していた)。
@@ -244,23 +243,8 @@ const NOREGEN = Number(process.env.SEW_NOREGEN) || 0;
         if (!(await p.evaluate(() => document.getElementById('numModal').classList.contains('show')))) problem('当たっていないマスが戻ったのに値を聞かない', `マス${X + 1}`);
         else await enterValue(await simRem(X), X, false);
       }
-      // 全部入れたら: 主ボタンは「入力おわり」、ほかのマスは押せない(押しても何も開かない)。当たっていないのに戻ったマスは押せる
-      const lbl = await p.locator('#calcBtn').innerText();
-      if (await p.locator('#calcBtn').isDisabled() || !lbl.includes('入力おわり')) problem('全部入れたのに入力おわりが押せない', JSON.stringify(lbl));
-      const other = await p.evaluate(s => S.g.base.map((b, i) => i).filter(i => !s.includes(i)), order);
-      for (const i of other) {
-        if (i === X) {
-          if (await cell(i).isDisabled()) problem('当たっていないのに戻ったマスが押せない', i);
-          continue;
-        }
-        if (!(await cell(i).isDisabled())) problem('5マス目が押せる見た目', i);
-        await cell(i).click({ force: true });
-        if (await p.evaluate(() => document.getElementById('numModal').classList.contains('show'))) { problem('5マス目の入力が開いた', i); await p.evaluate(() => closeNum()); }
-      }
-      if (other.length && cnt.midare === 0) await shot(p, 'midare-full');
-      // 入れたマスは押して直せる(同じ値を入れ直す)
-      if (order.length) { await cell(order[0]).click(); await enterValue(await simRem(order[0]), order[0], order[0] === X); }
-      await p.click('#calcBtn');  // 入力おわり
+      if (await p.evaluate(() => S.phase === 'input' || S.g.turn !== __sim.turn))
+        problem('みだれぬいの入力がそろっても次のターンに進まない');
       cnt.midare++;
     } else {
       for (let j = 0; j < 20; j++) {

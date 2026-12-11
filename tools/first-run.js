@@ -52,6 +52,8 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   const txt = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.trim() : null; }, sel);
   const has = (sel, cls) => p.evaluate(([s, c]) => { const e = document.querySelector(s); return !!e && e.classList.contains(c); }, [sel, cls]);
   const dis = sel => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.disabled; }, sel);
+  const kajiIdle = () => p.waitForFunction(() => !CALC_BUSY);
+  const recReady = () => p.waitForFunction(() => !CALC_BUSY && !!document.querySelector('#rec .rec-skill'));
   const vis = sel => p.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; }, sel);
   const gear = async (lv, tool, star) => {
     await p.fill('#gearLv', String(lv));
@@ -135,9 +137,13 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok((await txt('#v-gear')).startsWith('奇跡のハンマー★2 / 武器鍛冶Lv70'), '設定の見出しは「奇跡のハンマー★2 / 武器鍛冶Lv70」');
   ok(Number(await txt('#v-focus')) === K.cap70 + 50, '集中力は Lv70 の上限 + 奇跡のハンマー');
   ok(await dis('#resetBtn'), '始めたばかりは 最初から を押せない');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec && G.plan.length > 0), '商材を選ぶと自動で推奨手が出る');
   await p.reload(); await p.waitForTimeout(300);
   ok(!(await shown('#gearModal')) && !(await shown('#pickModal')), '開き直すと、初回の画面も選ぶ画面も出ない');
   ok((await p.evaluate(() => G.preset)) === K.w, '品が戻る');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec), '盤を読み込み直すと自動で推奨手が出る');
 
   console.log('鍛冶: 取り消し・記録・仕上げた');
   // 値を手で入れる(記録の前) → 最初から → 取り消しで戻る
@@ -153,12 +159,18 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('#padOk');
   ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 5, '値が入る');
   ok(!(await dis('#resetBtn')), '値を入れると 最初から を押せる');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec), 'マスを手直しすると自動で推奨手が出る');
   await p.click('#resetBtn'); await p.waitForTimeout(100);
   ok(!(await shown('#outcomeModal')), '記録の前は結果を聞かない');
   ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 0, '最初から で盤が戻る');
   ok(await vis('#undoBtn'), '「取り消す」が出る');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec), '最初から の後も自動で推奨手が出る');
   await p.click('#undoBtn'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => G.masses.find(m => !m.off).current)) === 5, '取り消すと入れた値に戻る');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec), '盤全体の取り消しでも自動で推奨手が出る');
   // 別の職人の品を初めて選ぶ: レベルだけ空、ハンマーは選んである
   await pickKaji(K.a);
   ok(await shown('#gearModal'), '防具の品を初めて選ぶと「レベルとハンマー」の画面');
@@ -187,13 +199,16 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok((await p.evaluate(() => (JSON.parse(localStorage.getItem('kajiAdvisorLogQueueV1')) || []).length)) === 1, '記録が1件貯まる');
   ok(!(await vis('#undoBtn')), '結果を選んだ後は「取り消す」は出ない(同じ対局を2回記録しない)');
   // 仕上げた
-  await p.evaluate(() => { G.masses.forEach(m => { if(!m.off) m.current = m.zoneLow; }); GameLog.ev('exec', { steps: [], cost: 0, lit: null }); renderAll(); });
+  await recReady();
+  await p.evaluate(() => { invalidateRec(); G.masses.forEach(m => { if(!m.off) m.current = m.zoneLow; }); GameLog.ev('exec', { steps: [], cost: 0, lit: null }); renderAll(); });
   ok((await p.evaluate(() => document.querySelector('#calcBtn .btn-main').textContent)) === '仕上げた', '全マス到達で主ボタンが「仕上げた」');
   await p.click('#calcBtn'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => [...document.querySelectorAll('#outcomeRow .cand')].map(b => b.textContent).join(','))) === '大成功,成功,失敗',
      '仕上げた時の結果に「途中でやめた」は無い');
   await p.click('#outcomeRow .cand:has-text("大成功")'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => G.preset === null ? 'x' : G.masses.every(m => m.current === 0) ? 'new' : 'old')) === 'new', '仕上げると同じ品の次の盤');
+  await kajiIdle();
+  ok(await p.evaluate(() => !!G.rec), '結果を選ぶと次の盤の推奨手が自動で出る');
   // みだれ打ちの後: 「当たらなかった(今の値)」の候補
   await p.evaluate(() => { const i = G.masses.findIndex(m => !m.off); G.masses[i].current = 12; G.pending = [i]; G.randIn = [i]; G.obs = null; renderAll(); openPad('mass', i); });
   ok((await txt('#padCand .cand-h')) === '当たらなかった' && (await txt('#padCand .cand')) === '12', 'みだれ打ちの後は「当たらなかった 12」の候補');
@@ -202,6 +217,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   console.log('鍛冶: 別の手');
   // 仕上げた後に保存された、打ち始める前の盤を開く。
   await p.reload();
+  await kajiIdle();
   const otherBefore = await p.evaluate(() => ({ temp:G.temp, focus:G.focus, hist:G.hist.length }));
   await p.click('#otherBtn');
   const vertical = p.locator('#otherBody .oth-list button').filter({ hasText: /^上下打ち\s*消費 8$/ });
@@ -215,7 +231,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await anchor.click();
   ok(!(await shown('#otherModal')) && await shown('#modal'), '起点を押すと、別の手を閉じて数値入力を開く');
   ok(await p.evaluate(({ target, before }) => {
-    const hand = G.hist.at(-1), hits = [target, target + 2];
+    const hand = G.hist[G.hist.length - 1], hits = [target, target + 2];
     return G.hist.length === before.hist + 1 && hand.name === '上下打ち'
       && hand.tg.join(',') === hits.join(',') && G.pending.join(',') === hits.join(',')
       && G.temp === before.temp - 50 && G.focus === before.focus - 8
@@ -260,6 +276,11 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   }
   await p.reload();
   await p.click('#s-preset');
+  ok(await p.locator('#pkBody > :first-child').evaluate(el => el.classList.contains('pk-recent'))
+    && await p.locator('#pkCrumbs [data-nav="job"]').count() === 1, '鍛冶の今の商材の段でも最近が先頭');
+  await p.fill('#pkSearch', await p.evaluate(() => itemName()));
+  ok(await p.locator('.pk-recent').count() === 0, '鍛冶の検索結果には最近が出ない');
+  await p.fill('#pkSearch', '');
   await p.click('#pkCrumbs [data-nav=""]');
   const recentItems = p.locator('.pk-recent .pk-item');
   const kajiKeys = () => recentItems.evaluateAll(els => els.map(el => el.dataset.key));
@@ -287,10 +308,11 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
 
   console.log('鍛冶: 戻り・点灯・手動設定・別の手の候補');
   await go('kaji.html', { kajiAdvisorStateV1: old });
+  await kajiIdle();
   await p.evaluate(() => {
+    doCalc = () => { window.modoriCalcCalls++; };
     G.preset = 'yumon'; resetAll();
     window.modoriCalcCalls = 0;
-    doCalc = () => { window.modoriCalcCalls++; };
     G.temp = 900;
     G.masses[2].current = 100;
     G.plan = [
@@ -313,6 +335,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await go('kaji.html', { kajiAdvisorStateV1: old });
   await p.evaluate(() => {
     G.preset = 'kimonsho'; resetAll(); G.temp = 1200; G.focus = 30;
+    invalidateRec(); autoCalc();
     G.masses[2].current = G.masses[2].zoneLow;
     GameLog.ev('exec', { steps: [], cost: 0, lit: null });
     window.litCalc = [];
@@ -326,7 +349,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
     renderAll();
   });
   const mass = i => `#board button[data-cell-index="${i}"]`;
-  const recReady = () => p.waitForFunction(() => !CALC_BUSY && !!document.querySelector('#rec .rec-skill'));
+  await kajiIdle();
   await p.click(mass(0));
   await p.waitForFunction(() => !!window.releaseLitPlan);
   ok(await has(mass(0), 'lit') && await has(mass(1), 'litpick') && await dis('#calcBtn'),
@@ -367,7 +390,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click(mass(1));
   await recReady();
   await p.click('#calcBtn');
-  ok(await p.evaluate(() => litMassIndex === null && G.hist.at(-1)?.lit === 1), '手を反映すると今の番の点灯を消す');
+  ok(await p.evaluate(() => litMassIndex === null && G.hist[G.hist.length - 1]?.lit === 1), '手を反映すると今の番の点灯を消す');
 
   console.log('鍛冶: 必殺のチャージ');
   await go('kaji.html', { kajiAdvisorStateV1: { ...old, focus: 30 } });
@@ -387,6 +410,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('#undoBtn');
   ok(await p.evaluate(() => G.hs === 0 && !G.hsUsed) && !(await dis('#hsBox')), '鍛冶のチャージは再読み込み後も取り消せる');
   // 押し間違えたチャージを、値を入れた後に取り消しても、入れた値と前の「打った」の取り消しは残す
+  await kajiIdle();
   await p.click('#otherBtn');
   await p.locator('#otherBody button').filter({ hasText: /^たたく/ }).click();
   await p.locator('#otherBody .oth-grid button[data-cell-index]').first().click();
@@ -472,14 +496,77 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
     G.preset = 'orb'; resetAll();
     G.temp = 250; G.focus = 6;
     G.masses[0].current = G.masses[0].zoneLow;
-    renderAll();
+    invalidateRec(); renderAll(); autoCalc();
   });
+  await kajiIdle();
   await p.click('#otherBtn');
   const skills = p.locator('#otherBody .oth-list button');
   ok(await skills.filter({ hasText:/^みだれ打ち/ }).isDisabled(), '探索で省くみだれ打ちも表示し、集中力不足なら押せない');
   ok(await skills.filter({ hasText:/^冷やし込み/ }).count() === 0, '今の温度で使えない技は出ない');
   await skills.filter({ hasText:/^たたく/ }).click();
   ok(!(await dis('#otherBody .oth-grid button[data-cell-index="0"]')), '到達済みのマスも手動では対象にできる');
+
+  console.log('鍛冶: 手なしと候補の訂正');
+  await go('kaji.html', { kajiAdvisorStateV1: { ...old, focus: 0 } });
+  await kajiIdle();
+  ok(await txt('#calcBtn') === '仕上げた' && await p.evaluate(() => noMove && !boardFinished()),
+    '温度も未到達のマスもあり、手が無ければ仕上げられる');
+  await p.click('#calcBtn');
+  ok(await shown('#outcomeModal'), '手なしでも結果を選べる');
+  await p.click('#outcomeModal [data-sheet-close]');
+  await p.click('#st-focus');
+  for(const digit of '40') await p.locator('#padKeys button').getByText(digit, { exact:true }).click();
+  await p.click('#padOk');
+  await kajiIdle();
+  ok(await p.evaluate(() => !noMove && !!G.rec), '集中力を直すと手なしが解除され、自動で推奨手が出る');
+  await p.click('#st-temp');
+  await p.locator('#tempWheel button').filter({ hasText: /^900$/ }).click();
+  await kajiIdle();
+  ok(await p.evaluate(() => G.temp === 900 && !!G.rec), '温度を直すと自動で推奨手が出る');
+  await p.click('#otherBtn');
+  await p.locator('#otherBody .oth-list button').filter({ hasText: /^仕上げた/ }).click();
+  ok(await shown('#outcomeModal'), '別の手の「仕上げた」からも結果を選べる');
+  await p.click('#outcomeModal [data-sheet-close]');
+
+  const obsSetup = await p.evaluate(() => {
+    const d = stateObj();
+    const i = d.masses.findIndex(m => !m.off);
+    const m = d.masses[i];
+    d.pending = [i]; d.obs = d.masses.map(() => null);
+    d.obs[i] = { before: 0, rolls: [m.zoneHigh], cr: .1, name: 'たたく', temp: 900 };
+    return { d, i, lo: m.zoneLow };
+  });
+  const setObservation = async v => {
+    await p.click(mass(obsSetup.i));
+    await p.locator('#padCand .cand.crit').getByText(String(v), { exact:true }).click();
+    await kajiIdle();
+  };
+  const posts = () => p.evaluate(() => JSON.stringify(G.posts));
+  const obsStore = { kajiAdvisorStateV1: obsSetup.d };
+  await go('kaji.html', obsStore);
+  await setObservation(obsSetup.lo + 1);
+  const wanted = await posts();
+  await go('kaji.html', obsStore);
+  await setObservation(obsSetup.lo);
+  ok(await posts() !== wanted, '誤った会心の候補で見込みが変わる');
+  await p.reload();
+  await setObservation(obsSetup.lo + 1);
+  ok(await posts() === wanted, '保存後に同じマスで候補を選び直すと、正しい候補だけを入れた見込みと一致する');
+  await p.evaluate(() => {
+    applySteps([{ name:'たたく', tg:[G.masses.findIndex(m => !m.off)], cost:5, temp:G.temp, tempAfter:G.temp - 50 }]);
+    closePad();
+  });
+  await p.reload();
+  await p.click('#undoBtn');
+  await kajiIdle();
+  ok(await posts() === wanted && await p.evaluate(() => !!G.rec), '手の取り消しで見込みも戻り、自動で推奨手が出る');
+  await p.click(mass(obsSetup.i));
+  await p.click('#padCand .cand-more');
+  await p.locator('#padKeys button').getByText('5', { exact:true }).click();
+  await p.click('#padOk');
+  await kajiIdle();
+  ok(await p.evaluate(i => G.posts[i].every(v => v === G.posts[i][0]), obsSetup.i),
+    '取り消しで候補の控えも戻り、テンキーで直すと観測前の見込みに戻る');
 
   /* ===== 裁縫: 初めての人 ===== */
   console.log('裁縫: 初めての人');
@@ -517,6 +604,11 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   }
   await p.reload();
   await p.click('#s-recipe');
+  ok(await p.locator('#pkBody > :first-child').evaluate(el => el.classList.contains('pk-recent'))
+    && await p.locator('#pkCrumbs .now').getByText(/装備Lv/).count() === 1, '裁縫の今のレシピの段でも最近が先頭');
+  await p.fill('#pkSearch', recentSew[0].name);
+  ok(await p.locator('.pk-recent').count() === 0, '裁縫の検索結果には最近が出ない');
+  await p.fill('#pkSearch', '');
   await p.click(rootSew);
   const sewItems = p.locator('.pk-recent .pk-item');
   const sewIds = () => sewItems.evaluateAll(els => els.map(el => Number(el.getAttribute('onclick').match(/\d+/)[0])));
@@ -573,9 +665,89 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('#undoBtn');
   ok(await p.evaluate(() => {
     const steps = JSON.parse(localStorage.getItem(SEW_LOG_CUR)).steps;
-    return steps[0].t === 'move' && steps.at(-1).t === 'undo'
+    return steps[0].t === 'move' && steps[steps.length - 1].t === 'undo'
       && steps.every((s, i) => Number.isInteger(s.ms) && s.ms >= (steps[i - 1]?.ms ?? 0));
   }), '裁縫の実行と取り消しにも打ち始めからの時刻が入る');
+
+  console.log('裁縫: 計算の失敗・光布・みだれぬい');
+  await p.evaluate(() => {
+    const choose = AI.choose;
+    AI.choose = async () => { AI.choose = choose; throw new Error('試験用の失敗'); };
+    calcRec();
+  });
+  await p.waitForFunction(() => !document.getElementById('calcBtn').disabled);
+  ok(await txt('#calcBtn') === '推奨手を計算' && !await has('#calcBtn', 'busy') && !await txt('#rec'),
+    '裁縫の計算に失敗すると、推奨が消えて主ボタンからやり直せる');
+  await p.click('#calcBtn');
+  await p.waitForFunction(() => !!S.rec);
+  ok(await txt('#calcBtn') !== '推奨手を計算', '失敗の後も押し直すと推奨手が出る');
+
+  const sow = i => `#sboard button[data-cell-index="${i}"]`;
+  await p.evaluate(() => {
+    newGameFor(SEW_RECIPES.find(r => r.cloth === 'light' && r.cells.length >= 2));
+    S.g.turn = SEW.P.traitFirst - 1;
+    S.g.forced = 'critx2'; S.g.lockRem = 0;
+    enterTurn();
+    window.glowCalls = [];
+    const choose = AI.choose;
+    AI.choose = (g, cfg) => {
+      window.glowCalls.push(g.glow);
+      if(window.glowCalls.length === 1) return new Promise((_, reject) => { window.rejectOldGlow = reject; });
+      if(window.glowCalls.length === 2) return new Promise(resolve => { window.finishGlow = () => resolve(choose(g, cfg)); });
+      return choose(g, cfg);
+    };
+  });
+  await p.click(sow(0));
+  await p.click(sow(1));
+  await p.evaluate(() => window.rejectOldGlow(new Error('試験用の古い失敗')));
+  ok(await has('#calcBtn', 'busy') && await p.evaluate(() => glowCalls.join() === '0,1'
+    && S.g.glow === 1 && S.g.turn === SEW.P.traitFirst - 1 && S.g.power === 'critx2' && S.g.shiftCrit && !S.g.forced),
+    '光布は計算中も選び直せ、古い失敗を無視し、ターン開始の効果は一度分');
+  await p.evaluate(() => window.finishGlow());
+  await p.waitForFunction(() => !!S.rec);
+  await p.reload();
+  await p.click(sow(0));
+  await p.waitForFunction(() => !!S.rec);
+  ok(await p.evaluate(() => S.g.glow === 0 && S.g.turn === SEW.P.traitFirst - 1 && S.g.shiftCrit),
+    '光布は保存した推奨手が出た後も1回で選び直せる');
+
+  const startMidare = async regen => {
+    await p.evaluate(regen => {
+      S.level = 80;
+      newGameFor(SEW_RECIPES.find(r => r.cloth === (regen ? 'regen' : 'normal') && r.cells.length >= 5));
+      if(regen){ S.g.turn = SEW.P.traitFirst - 2; S.g.cum[4] = 25; }
+      S.turnIn.power = 'normal'; S.turnIn.shiftCrit = false;
+      maybeStartTurn(true);
+    }, regen);
+    await p.waitForFunction(() => S.phase === 'move' && !!S.rec);
+    await p.click('#otherBtn');
+    await p.locator('#otherBody button').filter({ hasText: /^みだれぬい/ }).click();
+    if(regen) await p.click(sow(4));
+  };
+  const sewCandidate = () => p.locator('#numCand .cand').first().click();
+  await startMidare(false);
+  const midareTurn = await p.evaluate(() => S.g.turn);
+  for(let i = 0; i < 4; i++){ await p.click(sow(i)); await sewCandidate(); }
+  ok(await p.evaluate(t => S.g.turn === t + 1 && S.phase !== 'input', midareTurn),
+    'みだれぬいは当たったマスがそろうと自動で次のターンへ進む');
+  if(await shown('#powModal')) await p.keyboard.press('Escape');
+  await p.click('#undoBtn');
+  ok(await p.evaluate(t => S.g.turn === t && S.phase === 'input' && midareLeft() === 1, midareTurn),
+    '取り消すと、みだれぬいの最後の値を入れる前に戻る');
+  await p.click(sow(3)); await sewCandidate();
+  ok(await p.evaluate(t => S.g.turn === t + 1, midareTurn), '入れ直した後も自動で次のターンに進む');
+
+  await startMidare(true);
+  for(let i = 0; i < 4; i++){ await p.click(sow(i)); await sewCandidate(); }
+  ok(await p.evaluate(() => S.phase === 'input' && midareLeft() === 0 && S.pend[0]?.kind === 'regen')
+    && await shown('#numModal'), '当たっていないマスが再生した時は、まだ進まず再生の値を聞く');
+  await sewCandidate();
+  ok(await p.evaluate(() => S.g.turn === SEW.P.traitFirst - 1 && S.phase !== 'input'),
+    '再生の値がそろうと自動で次のターンに進む');
+  if(await shown('#powModal')) await p.keyboard.press('Escape');
+  await p.click('#undoBtn');
+  ok(await p.evaluate(() => S.phase === 'input' && midareLeft() === 0 && S.pend[0]?.kind === 'regen')
+    && await shown('#numModal'), '再生が最後の1件なら、その値だけ入れる前に戻る');
 
   await go('kaji.html', { kajiAdvisorStateV1: {
     ...old, temp:1000, focus:K.cap70 + 50, hist:[], masses:old.masses.map(m => ({ ...m, current:0 }))

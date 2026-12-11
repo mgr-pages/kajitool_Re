@@ -29,7 +29,7 @@ function playCraftCellEffect(cell, name, elapsed){
 
 // 鍛冶・裁縫で共通の画面効果。再描画後のマスに一度だけ付ける。
 function glintCell(boardId, index, before, after){
-  if(before === after || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(before === after) return;
   const board = document.getElementById(boardId);
   const selector = `[data-cell-index="${index}"]`;
   const reached = boardId === 'board' ? 'done' : 'yellow';
@@ -59,6 +59,16 @@ function glintCell(boardId, index, before, after){
     seal.addEventListener('animationend', () => seal.remove(), { once:true });
     title.appendChild(seal);
   });
+}
+
+// 手と対象が変わった時だけ札を動かす。再描画で同じ札を出し直さない。
+const craftRecCards = new WeakMap();
+function paintCraftRec(el, html, key = null){
+  const prev = craftRecCards.get(el);
+  if(prev && prev.html === html && prev.key === key) return;
+  el.innerHTML = html;
+  if(key !== null && (!prev || prev.key !== key)) el.firstElementChild.classList.add('rec-enter');
+  craftRecCards.set(el, { html, key });
 }
 
 function clearPickerSearch(button){
