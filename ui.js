@@ -601,10 +601,10 @@ function applySteps(steps){
   G.undoSnap = { temp:G.temp, focus:G.focus, lit:litMassIndex, hs:G.hs, hsUsed:G.hsUsed,
     masses:G.masses.map(m=>({...m})), pending:G.pending.slice(), histLen:G.hist.length,
     posts:G.posts.map(p=>p.slice()), obs:(G.obs||[]).slice(), randIn:G.randIn.slice(), modoriIn:G.modoriIn,
-    // 押し間違えたチャージの控えは、この手を取り消した後にまた使えるように持つ(チャージは1局に1回なので、控えは長くならない)。
-    // その先の盤全体の控え(商材の切り替え・最初から の前)は外す。手を反映すると記録が始まるので、別の盤に戻すと今の記録が混ざる
-    prev: G.undoSnap && G.undoSnap.hsCharge
-      ? Object.assign({}, G.undoSnap, { prev: G.undoSnap.prev && G.undoSnap.prev.full ? null : G.undoSnap.prev }) : null };
+    // 押し間違えたチャージの控えは、この手を取り消した後にまた使えるように持つ。ただし、その先の控えは外す:
+    // 手の取り消しは今までどおり1つ前まで(2つ前の手まで戻すと、会心率の集計 tools/log-collector.gs と食い違う)、
+    // 盤全体の控え(商材の切り替え・最初から の前)に戻すと、始まった記録が別の盤に混ざる
+    prev: G.undoSnap && G.undoSnap.hsCharge ? { hsCharge: true, prev: null } : null };
   steps.forEach((st, k) => G.hist.push({name:st.name, tg:st.tg.slice(), tempAfter:st.tempAfter,
                                         lit: k === 0 ? litNow : null}));
   const rec = G.rec;

@@ -397,7 +397,13 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await recReady();
   await p.click('#undoBtn');
   ok(await p.evaluate(([i, v]) => G.masses[i].current === v && G.pending.length === 0, [hitMass, beforeHit]), '続けて取り消すと前の手を戻す');
-  // チャージの後に手を反映して、その手を取り消しても、続けてチャージを取り消せる(手の取り消しの後は計算しないので、チャージで計算させる)
+  // 手A → チャージ → 手B の後: B を取り消しても、続けてチャージを取り消せる。手の取り消しは今までどおり1つ前まで(A には戻らない)
+  await p.click('#otherBtn');
+  await p.locator('#otherBody button').filter({ hasText: /^たたく/ }).click();
+  await p.locator('#otherBody .oth-grid button[data-cell-index]').first().click();
+  await p.waitForFunction(() => G.pending.length === 1 && document.getElementById('modal').classList.contains('show'));
+  await p.click('#padCand .cand');
+  await recReady();
   await p.click('#hsBox');
   await recReady();
   await p.click('#otherBtn');
@@ -408,7 +414,8 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('#undoBtn');
   ok(await p.evaluate(() => G.hs === 1 && G.pending.length === 0) && await vis('#undoBtn'), '手を取り消した後もチャージの取り消しが残る');
   await p.click('#undoBtn');
-  ok(await p.evaluate(() => G.hs === 0 && !G.hsUsed) && !(await dis('#hsBox')), '続けてチャージも取り消せる');
+  ok(await p.evaluate(() => G.hs === 0 && !G.hsUsed && !G.undoSnap) && !(await dis('#hsBox')) && !(await vis('#undoBtn')),
+     '続けてチャージも取り消せる(その前の手 A までは戻らない)');
   // 記録の前に商材を切り替え → チャージ → 手を反映(記録が始まる) → 取り消しを重ねても、切り替える前の商材には戻らない
   await go('kaji.html', { kajiAdvisorStateV1: { ...old, focus: 30 } });
   const switched = await p.evaluate(() => {
