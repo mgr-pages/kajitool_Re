@@ -372,7 +372,9 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   console.log('鍛冶: 必殺のチャージ');
   await go('kaji.html', { kajiAdvisorStateV1: { ...old, focus: 30 } });
   await p.evaluate(() => GameLog.ev('exec', { steps: [], cost: 0, lit: null }));
+  ok((await p.getAttribute('#hsBox', 'aria-label')) === '必殺 チャージする', '押せる時は、読み上げでも「チャージする」と分かる');
   await p.click('#hsBox');
+  ok((await p.getAttribute('#hsBox', 'aria-label')) === '必殺 チャージ済み', 'チャージした後は、読み上げでも「チャージ済み」と分かる');
   ok(await txt('#v-hs') === 'チャージ' && await p.evaluate(() => G.hs === 1 && !G.hsUsed)
     && await dis('#hsBox') && await has('#hsBox', 'on')
     && await p.locator('#hsModal,.hs-opt').count() === 0, '鍛冶のチャージは1押しで反映し、状態を選ぶ画面はない');
@@ -450,6 +452,7 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.locator('#otherBody button').filter({ hasText: /^たたく/ }).click();
   await p.locator('#otherBody .oth-grid button[data-cell-index]').first().click();
   ok(await p.evaluate(() => G.hs === 0 && G.hsUsed) && await dis('#hsBox'), '必殺の効果が終わってもチャージは押せない');
+  ok((await p.getAttribute('#hsBox', 'aria-label')) === '必殺 使用済み', '使った後は、読み上げでも「使用済み」と分かる');
   await go('kaji.html', { kajiAdvisorStateV1: { ...old, level: 1 } });
   ok(!(await vis('#hsBox')), '鍛冶は必殺を覚える前のレベルではボタンを出さない');
 

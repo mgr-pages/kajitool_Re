@@ -821,6 +821,7 @@ function renderHeader(){
   hsBox.disabled = !canChargeHS();
   hsBox.classList.toggle('off', hsBox.disabled && !hsOn);
   hsBox.classList.toggle('on', hsOn);
+  hsBox.setAttribute('aria-label', hsLabel(!!g, hsOn, !hsBox.disabled, !!g && g.hsUsed));
   // 札は今の状態だけを出す(精神統一の固定・虹布の特性のターン)。先の予告や、入力の画面で分かることは出さない
   const bd = [];
   if(g){

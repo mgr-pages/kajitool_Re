@@ -73,6 +73,11 @@ function recentCraftItems(ids, exists){
   return Array.isArray(ids) ? [...new Set(ids)].filter(exists).slice(0, 4) : [];
 }
 
+// 必殺の欄は見た目では色で状態を分ける。読み上げでも分かるように、状態を名前に入れる。
+function hsLabel(has, on, can, used){
+  return '必殺 ' + (!has ? '—' : on ? 'チャージ済み' : can ? 'チャージする' : used ? '使用済み' : '今は押せない');
+}
+
 // 設定ボタンの道具名と職人レベルは、それぞれ一行に収める。
 function renderGearButton(gear){
   const label = document.getElementById('v-gear2');

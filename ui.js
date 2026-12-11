@@ -322,6 +322,7 @@ function renderHeader(){
     hsBox.disabled = !canChargeHS();
     hsBox.classList.toggle('off', hsBox.disabled && !G.hs);
     hsBox.classList.toggle('on', G.hs === 1 || G.hs === 2);
+    hsBox.setAttribute('aria-label', hsLabel(has, G.hs === 1 || G.hs === 2, !hsBox.disabled, G.hsUsed));
   }
   const b = [];
   // 出すのは点灯中のマス(今の状態)だけ。温度の効果と「開始直後」は、見ても分かりにくく打ち方も変わらないので出さない。
