@@ -68,6 +68,11 @@ function clearPickerSearch(button){
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 
+// 前の版の保存では一覧が無い。重複と、今の一覧に無い品を除く。
+function recentCraftItems(ids, exists){
+  return Array.isArray(ids) ? [...new Set(ids)].filter(exists).slice(0, 4) : [];
+}
+
 // 設定ボタンの道具名と職人レベルは、それぞれ一行に収める。
 function renderGearButton(gear){
   const label = document.getElementById('v-gear2');

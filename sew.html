@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- 版は index.html が元(tools/stamp.py が書き写す) -->
-<title>裁縫 - 職人アドバイザーV5.80</title>
+<title>裁縫 - 職人アドバイザーV5.81</title>
 <!-- X などで URL を貼った時のカード(OGP)。絵は node tools/make-ogp.js で作る -->
 <meta name="description" content="ドラクエ10の鍛冶(武器・防具・道具)と裁縫で、大成功をめざす打ち方を一手ずつ提案する無料のツール。スクウェア・エニックスとは関係のない非公式のツールです。">
 <meta property="og:type" content="website">
@@ -32,8 +32,8 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=4aba2f54">
-<link rel="stylesheet" href="sew.css?v=4aba2f54">
+<link rel="stylesheet" href="style.css?v=9d174d8a">
+<link rel="stylesheet" href="sew.css?v=9d174d8a">
 </head>
 <body>
 
@@ -56,9 +56,9 @@
       <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14 9.8 3.4c1-1.4 2.4-1.8 3.2-1 .8.8.4 2.2-1 3.2Zm8-9 1.5-1.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>ぬいパワー</span><span class="val" id="v-power">—</span>
       <span class="edit" aria-hidden="true"></span>
     </button>
-    <!-- 必殺(無我の境地)。押すと状態(なし・チャージ・効果中)を選ぶ画面を開く(鍛冶の画面と同じ作り) -->
-    <button type="button" class="stat tap hs" id="hsBox" onclick="openHS()" aria-haspopup="dialog">
-      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">なし</span>
+    <!-- 必殺(無我の境地)のチャージ -->
+    <button type="button" class="stat tap hs" id="hsBox" onclick="chargeHS()">
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">—</span>
     </button>
   </div>
   <div class="badges" id="badges"></div>
@@ -139,19 +139,6 @@
   </div>
 </div>
 
-<!-- 必殺の状態(鍛冶の画面と同じ作り)。無我の境地は使った後ずっと効くので、使用済みは無い -->
-<div class="modal" id="hsModal" onclick="if(event.target===this)closeHS()">
-  <div class="pad">
-    <button class="pad-close" onclick="closeHS()">閉じる</button>
-    <div class="pad-hd">必殺の状態</div>
-    <div class="oc-row">
-      <button class="cand hs-opt" data-hs="none" onclick="setHS('none')">なし<small>チャージが来ていない</small></button>
-      <button class="cand hs-opt" data-hs="charged" onclick="setHS('charged')">チャージ<small>来たが、まだ使っていない</small></button>
-      <button class="cand hs-opt" data-hs="active" onclick="setHS('active')">効果中<small>使った。この後ずっと会心率2倍</small></button>
-    </div>
-  </div>
-</div>
-
 <!-- 別の手(推奨と違う特技を使った時) -->
 <div class="modal" id="otherModal" onclick="if(event.target===this)closeOther()">
   <div class="pad pick">
@@ -185,12 +172,12 @@
   </div>
 </div>
 
-<script src="sew-recipes.js?v=4aba2f54"></script>
-<script src="sew-engine.js?v=4aba2f54"></script>
-<script src="sew-ai.js?v=4aba2f54"></script>
-<script src="gamelog.js?v=4aba2f54"></script>
-<script src="gear.js?v=4aba2f54"></script>
-<script src="craft-ui.js?v=4aba2f54"></script>
-<script src="sew-ui.js?v=4aba2f54"></script>
+<script src="sew-recipes.js?v=9d174d8a"></script>
+<script src="sew-engine.js?v=9d174d8a"></script>
+<script src="sew-ai.js?v=9d174d8a"></script>
+<script src="gamelog.js?v=9d174d8a"></script>
+<script src="gear.js?v=9d174d8a"></script>
+<script src="craft-ui.js?v=9d174d8a"></script>
+<script src="sew-ui.js?v=9d174d8a"></script>
 </body>
 </html>

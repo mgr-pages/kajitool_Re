@@ -196,6 +196,7 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
       });
       continue;
     }
+    if(st.t === 'undo' && st.hs) continue;                     // 必殺のチャージだけの取り消し(V5.81)。打撃は取り消していない
     if(st.t === 'undo'){ pend = []; cur = null; continue; }   // 取り消した手の値は数えない
     if(st.t !== 'val' || st.red || st.amb) continue;
     let h;

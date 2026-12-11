@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- 版は index.html が元(tools/stamp.py が書き写す) -->
-<title>鍛冶 - 職人アドバイザーV5.80</title>
+<title>鍛冶 - 職人アドバイザーV5.81</title>
 <!-- X などで URL を貼った時のカード(OGP)。絵は node tools/make-ogp.js で作る -->
 <meta name="description" content="ドラクエ10の鍛冶(武器・防具・道具)と裁縫で、大成功をめざす打ち方を一手ずつ提案する無料のツール。スクウェア・エニックスとは関係のない非公式のツールです。">
 <meta property="og:type" content="website">
@@ -33,7 +33,7 @@
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=4aba2f54">
+<link rel="stylesheet" href="style.css?v=9d174d8a">
 </head>
 <body>
 
@@ -57,9 +57,9 @@
       <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 1 8.7 5.3 13 7 8.7 8.7 7 13 5.3 8.7 1 7 5.3 5.3ZM13 10l.8 2.2 2.2.8-2.2.8L13 16l-.8-2.2L10 13l2.2-.8Z"/></svg>集中力</span><span class="val" id="v-focus">253</span>
       <span class="edit" aria-hidden="true"></span>
     </button>
-    <!-- 必殺(ヘパイトスの炎)。押すと状態(なし・チャージ・効果中・使用済み)を選ぶ画面を開く -->
-    <button type="button" class="stat tap hs" id="hsBox" onclick="openHS()" aria-haspopup="dialog">
-      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">なし</span>
+    <!-- 必殺(ヘパイトスの炎)のチャージ -->
+    <button type="button" class="stat tap hs" id="hsBox" onclick="chargeHS()">
+      <span class="lbl"><svg class="stat-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.3 4.8.7-3.5 3.4.8 4.8L8 12l-4.2 2.2.8-4.8L1.1 6l4.8-.7Z"/></svg>必殺</span><span class="val" id="v-hs">—</span>
     </button>
   </div>
   <div class="badges" id="badges"></div>
@@ -156,20 +156,6 @@
   </div>
 </div>
 
-<!-- 必殺の状態の選択。チャージが来た時に「チャージ」を選ぶ。使った手を反映しなかった時や押し間違えた時も、ここで合わせる -->
-<div class="modal" id="hsModal" onclick="if(event.target===this)closeHS()">
-  <div class="pad">
-    <button class="pad-close" onclick="closeHS()">閉じる</button>
-    <div class="pad-hd">必殺の状態</div>
-    <div class="oc-row">
-      <button class="cand hs-opt" data-hs="none" onclick="setHS('none')">なし<small>チャージが来ていない</small></button>
-      <button class="cand hs-opt" data-hs="charged" onclick="setHS('charged')">チャージ<small>来たが、まだ使っていない</small></button>
-      <button class="cand hs-opt" data-hs="active" onclick="setHS('active')">効果中<small>使った。次に叩く技は必ず会心</small></button>
-      <button class="cand hs-opt" data-hs="used" onclick="setHS('used')">使用済み<small>使って、叩いた(効果は終わり)</small></button>
-    </div>
-  </div>
-</div>
-
 <div class="modal" id="otherModal" onclick="if(event.target===this)closeOther()">
   <div class="pad pick" role="dialog" aria-modal="true" aria-labelledby="otherTitle">
     <button class="pad-close" onclick="closeOther()">閉じる</button>
@@ -197,6 +183,7 @@
   <div class="pad">
     <button class="pad-close" onclick="closePad()">閉じる</button>
     <div class="pad-hd" id="padTitle"></div>
+    <div class="pad-masses" id="padMasses" hidden></div>
     <div id="padCand" style="display:none"></div>
     <div id="padKeys">
     <div class="pad-disp"><span class="pre" id="padPre"></span><span id="padVal">0</span></div>
@@ -216,11 +203,11 @@
   </div>
 </div>
 
-<script src="engine.js?v=4aba2f54"></script>
-<script src="mc-pool.js?v=4aba2f54"></script>
-<script src="gamelog.js?v=4aba2f54"></script>
-<script src="gear.js?v=4aba2f54"></script>
-<script src="craft-ui.js?v=4aba2f54"></script>
-<script src="ui.js?v=4aba2f54"></script>
+<script src="engine.js?v=9d174d8a"></script>
+<script src="mc-pool.js?v=9d174d8a"></script>
+<script src="gamelog.js?v=9d174d8a"></script>
+<script src="gear.js?v=9d174d8a"></script>
+<script src="craft-ui.js?v=9d174d8a"></script>
+<script src="ui.js?v=9d174d8a"></script>
 </body>
 </html>
