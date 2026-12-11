@@ -272,7 +272,7 @@ function chargeHS(){
   GameLog.ev('hs', { state: G.hs, used: G.hsUsed });
   invalidateRec(); G.msg = null;
   renderAll(); save();
-  autoCalc(true);
+  autoCalc();
 }
 // 見出しの種類と地金特性を、品名の前に2段の小さな字で出す(1行に並べると品名が「ネビュラスブレ…」と切れた。裁縫と同じ作り)
 function setGrp(el, lines){
@@ -720,7 +720,7 @@ function applySteps(steps){
 
   invalidateRec(); clearLit();
   // 入力するものが無い手(温度操作だけ)なら、そのまま次の一手まで出す
-  if(!G.pending.length){ G.msg = null; renderAll(); save(); autoCalc(true); return; }
+  if(!G.pending.length){ G.msg = null; renderAll(); save(); autoCalc(); return; }
   G.msg = null;
   renderAll(); save();
   // 叩いたマスの結果入力をそのまま開く(ゲームで結果を見たらすぐ選べるように)
@@ -802,7 +802,7 @@ function undoExec(){
     G.undoSnap = u.prev || null;
     invalidateRec(); G.msg = null;
     renderAll(); save();
-    autoCalc(true);
+    autoCalc();
     return;
   }
   // 盤全体の控え(商材の切り替え・最初から・手動設定・ゾーンの反映の前の状態。記録が始まる前の切り替えなど。withOutcome)
@@ -839,11 +839,11 @@ function calcKey(){
   return JSON.stringify([G.preset, G.trait, G.level, G.hammerId, G.star, G.kotsu, G.temp, G.focus, G.hs || 0, litMassIndex,
     G.hist.length, G.pending, G.masses.map(m => [m.current, m.zoneLow, m.zoneHigh, !!m.off])]);
 }
-// 手の反映やチャージの直後は、全マス到達でも必殺・やり直しの手を調べる。
-function autoCalc(checkRedo = false){
-  const ready = G.preset && !G.rec && !noMove && !G.pending.length && !needLitPick()
-    && (!boardFinished() || (checkRedo && G.temp > 0));
-  if(CALC_BUSY){ CALC_AGAIN = ready ? { checkRedo } : null; return; }
+// 全マス到達でも温度が残っていれば、必殺・やり直しの手を調べる(先読みは回らないので軽い)。
+// 手の反映・チャージ・取り消し・値の手直し・再開のどの後でも、同じ盤なら同じ推奨にする
+function autoCalc(){
+  const ready = G.preset && !G.rec && !noMove && !G.pending.length && !needLitPick() && G.temp > 0;
+  if(CALC_BUSY){ CALC_AGAIN = ready; return; }
   if(ready) doCalc();
 }
 function setCalcProgress(pct, label){
@@ -912,7 +912,7 @@ async function doCalc(){
   // 同じ局面なら今の結果で足りる
   const again = CALC_AGAIN && stale;
   CALC_AGAIN = null;
-  if(again) autoCalc(again.checkRedo);
+  if(again) autoCalc();
 }
 
 /* ====== テンキー ====== */
@@ -1026,7 +1026,7 @@ function pickValue(idx, val, wasCrit, red){
   // 先に盤面へ反映する。計算が点灯待ちで止まる場合、ここで描かないと
   // 最後に入れた値が盤面に出ないまま点灯選択の案内だけが出てしまう。
   renderAll();
-  save(); autoCalc(true);
+  save(); autoCalc();
 }
 function openPad(kind, idx){
   if(!G.preset) return;                     // 商材を選ぶ前は欄を押せない(見た目も押せない形)
@@ -1165,7 +1165,6 @@ function commit(){
   else v = n;
   v = Math.max(0, v);
   GameLog.ev('edit', { target: padTarget, mass: padTarget === 'mass' ? padIdx + 1 : null, val: v });
-  let wasPendingMass = false;                // 手を打った結果なら、全マス到達でもやり直しを調べる
   if(padTarget==='mass'){
     restoreCandidate(padIdx);
     glintCell('board', padIdx, G.masses[padIdx].current, v);
@@ -1176,7 +1175,6 @@ function commit(){
     // 残すと、次にこのマスを叩いた時に候補ボタンが出ず、
     // 再びこのマスを開いた時には古い値を元にした候補が並んでしまう。
     if(G.obs) G.obs[padIdx] = null;
-    wasPendingMass = G.pending.includes(padIdx);
     G.pending = G.pending.filter(i => i !== padIdx);
     G.randIn = G.randIn.filter(i => i !== padIdx);
     G.modoriIn = (G.modoriIn || []).filter(i => i !== padIdx);
@@ -1194,7 +1192,7 @@ function commit(){
   if(padTarget === 'mass' && G.pending.length){
     openPad('mass', G.pending[0]);
   }
-  autoCalc(wasPendingMass);
+  autoCalc();
 }
 
 /* ====== 設定 ====== */

@@ -170,7 +170,7 @@ function critBase_(level, hammer, star, kotsu){
 // 打撃 = { sit: 状況, cls: 技の種類, crit: 会心か, base: 基礎の会心率, cr: 見込みの会心率, both: 会心でも会心でなくても出る値か(新しい版だけ) }
 function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
   const base = critBase_(level, hammer, star, kotsu);
-  let cur = null, pend = [], hsOn = false;
+  let cur = null, used = {}, pend = [], hsOn = false;   // used: この手で値を数え終えたマスの打撃(選び直し re で使う)
   const flush = () => { pend.forEach(add); pend = []; };
   const sitOf = (t, lit) => (trait === 'kaishin' && lit) ? '点灯' :
                             (trait === 'shuchu' && t % 200 === 0 && t % 400 !== 0) ? '会心ターン' : 'ふつう';
@@ -178,7 +178,7 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
     if(!st || typeof st !== 'object') continue;
     if(st.t === 'exec'){
       flush();
-      cur = {};
+      cur = {}; used = {};
       const at = st.at || {}, list = Array.isArray(st.steps) ? st.steps : [];
       const start = at.temp === 1000 && Array.isArray(at.masses) && at.masses.every(v => v === 0);
       const cnt = {};
@@ -197,19 +197,21 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
       continue;
     }
     if(st.t === 'undo' && st.hs) continue;                     // 必殺のチャージだけの取り消し(V5.81)。打撃は取り消していない
-    if(st.t === 'undo'){ pend = []; cur = null; continue; }   // 取り消した手の値は数えない
+    if(st.t === 'undo'){ pend = []; cur = null; used = {}; continue; }   // 取り消した手の値は数えない
     // 同じ番に値を直した(テンキーの手直し・候補の選び直し re。V5.82): そのマスの前の値は誤りなので数えない
     if((st.t === 'edit' && st.target === 'mass') || (st.t === 'val' && st.re)) pend = pend.filter(x => x.mass !== st.mass);
     if(st.t !== 'val' || st.red || st.amb) continue;
+    // 選び直し(re)の値は、前の値で使い終えた打撃の情報(開始直後の1手か・数えない手か)をそのまま使う
+    const c0 = cur ? (cur[st.mass] || (st.re ? used[st.mass] : null)) : null;
     let h;
     if(st.sk !== undefined && st.hitTemp !== undefined){        // 新しい版
       h = { sk: st.sk, t: st.hitTemp, lit: !!st.lit, sure: Number(st.cr) >= 1, cr: Number(st.cr), both: !!st.both };
       // 開始直後の1手は特性が乗らない(古い版と同じく、手順の側で判断する)
-      const c = cur && cur[st.mass]; if(c && c.start) h.start = true;
+      if(c0 && c0.start) h.start = true;
     } else {
-      h = cur && cur[st.mass];
+      h = c0;
     }
-    if(cur) cur[st.mass] = null;                                 // 同じマスの値は1回だけ数える
+    if(cur){ if(cur[st.mass]) used[st.mass] = cur[st.mass]; cur[st.mass] = null; }   // 同じマスの値は1回だけ数える
     if(!h || h.skip || h.sure || h.start || CRIT_SKIP.indexOf(h.sk) >= 0 || typeof st.crit !== 'boolean') continue;
     const sit = sitOf(h.t, h.lit), cls = CRIT_AIM.indexOf(h.sk) >= 0 ? 'ねらい系' : 'それ以外';
     // +400% と ねらい系の +600% が重なる時は 10倍(engine.js の CRIT_STACK。V5.80 から)

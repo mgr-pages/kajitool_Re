@@ -202,6 +202,10 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await recReady();
   await p.evaluate(() => { invalidateRec(); G.masses.forEach(m => { if(!m.off) m.current = m.zoneLow; }); GameLog.ev('exec', { steps: [], cost: 0, lit: null }); renderAll(); });
   ok((await p.evaluate(() => document.querySelector('#calcBtn .btn-main').textContent)) === '仕上げた', '全マス到達で主ボタンが「仕上げた」');
+  // 開き直しても、温度が残る全マス到達の盤は必殺・やり直しの手を調べてから仕上げを出す(手なしなら noMove)
+  await p.evaluate(() => save()); await p.reload(); await kajiIdle();
+  ok(await p.evaluate(() => G.temp > 0 && (noMove || !!G.rec)) && (await txt('#calcBtn .btn-main')) === '仕上げた',
+     '全マス到達の盤を開き直しても、必殺・やり直しを調べてから「仕上げた」を出す');
   await p.click('#calcBtn'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => [...document.querySelectorAll('#outcomeRow .cand')].map(b => b.textContent).join(','))) === '大成功,成功,失敗',
      '仕上げた時の結果に「途中でやめた」は無い');
@@ -710,6 +714,14 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.waitForFunction(() => !!S.rec);
   ok(await p.evaluate(() => S.g.glow === 0 && S.g.turn === SEW.P.traitFirst - 1 && S.g.shiftCrit),
     '光布は保存した推奨手が出た後も1回で選び直せる');
+  // 光ったマスを押すと値の画面。盤と同じ並びのマスから、光れるマスの値も点灯を変えずに直せる
+  await p.click(sow(0));
+  ok(await vis('#numCells') && await p.evaluate(() => document.querySelectorAll('#numCells button').length === S.g.base.length),
+     '光布の番は、値の画面に盤と同じ並びでマスが出る');
+  await p.locator('#numCells button').nth(1).click();
+  ok((await txt('#numTitle')).startsWith('マス2') && await p.evaluate(() => S.g.glow === 0 && NUM && NUM.i === 1),
+     '値の画面でマスを切り替えると、点灯は変えずにそのマスの値を直せる');
+  await p.evaluate(() => closeNum());
 
   const startMidare = async regen => {
     await p.evaluate(regen => {

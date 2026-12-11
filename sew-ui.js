@@ -424,11 +424,27 @@ function candidatesFor(i){
   }
   return groups;
 }
+// 光布の点灯を選び直せる間は、光れるマスを盤で押すと点灯の選び直しになる。そのマスの値は、
+// 値の入力画面に盤と同じ並びで出すマスから切り替えて直す(鍛冶の点灯の番と同じ)
+function renderNumCells(i){
+  const el = document.getElementById('numCells'), g = S.g;
+  el.hidden = i === undefined || !g || !canRepickGlow();
+  if(el.hidden){ el.innerHTML = ''; el.style.gridTemplateColumns = ''; return; }
+  el.style.gridTemplateColumns = `repeat(${g.cols}, minmax(0,1fr))`;
+  let h = '';
+  for(let r = 1; r <= g.rows; r++) for(let c = 1; c <= g.cols; c++){
+    const j = g.cellAt[r * 8 + c];
+    h += j === undefined ? '<span aria-hidden="true"></span>'
+      : `<button type="button" class="cand${j === i ? ' cur' : ''}" aria-pressed="${j === i}" onclick="openCell(${j})">${cellName(j)}</button>`;
+  }
+  el.innerHTML = h;
+}
 function openCell(i){
   if(!S.g) return;
   NUM = { kind: 'cell', i, buf: '', neg: false };
   const groups = candidatesFor(i);
   document.getElementById('numTitle').textContent = `${cellName(i)}(目標 ${S.g.base[i]})`;
+  renderNumCells(i);
   const box = document.getElementById('numCand');
   if(groups.length){
     box.innerHTML = groups.map(gr => `<div class="cand-grp"><span class="cand-h ${gr.cls}">${gr.label}</span><div class="cand-row">`
@@ -444,6 +460,7 @@ function openNum(kind){
   if(!S.g || (kind === 'focus' && S.phase === 'input')) return;   // 結果の入力中の集中力は直せない(renderHeader)
   NUM = { kind, buf: '', neg: false };
   document.getElementById('numTitle').textContent = kind === 'focus' ? '残り集中力' : '';
+  renderNumCells();
   const box = document.getElementById('numCand');
   if(kind === 'focus' && S.level >= SEW.P.recover.lv && !S.g.recoverUsed){
     box.innerHTML = `<button class="cand-more" onclick="recoverFocus()">集中力が回復した(+${SEW.P.recover.amount})</button>`;
@@ -577,6 +594,7 @@ function openRegen(i){
   NUM = { kind: 'regen', i, buf: '', neg: false };
   const g = S.g, vals = regenValues(i);
   document.getElementById('numTitle').textContent = `${cellName(i)}(目標 ${g.base[i]})`;
+  renderNumCells();
   const box = document.getElementById('numCand');
   box.innerHTML = `<div class="cand-grp"><span class="cand-h n">再生の後</span><div class="cand-row">`
     + vals.map(v => `<button class="cand" onclick="setRegen(${i},${v})">${prog(i, v)}</button>`).join('') + '</div></div>'
