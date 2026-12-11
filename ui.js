@@ -833,6 +833,12 @@ function undoExec(){
 /* ====== 計算 ====== */
 let CALC_BUSY = false;
 let CALC_AGAIN = null;   // 計算中に求められた、最後の局面の計算
+// 計算に使う局面。変更のたびに invalidateRec で数(calcRevision)を進めるが、進め忘れた変更があっても
+// 古い計算の手を出さないよう、局面そのものも比べる
+function calcKey(){
+  return JSON.stringify([G.preset, G.trait, G.level, G.hammerId, G.star, G.kotsu, G.temp, G.focus, G.hs || 0, litMassIndex,
+    G.hist.length, G.pending, G.masses.map(m => [m.current, m.zoneLow, m.zoneHigh, !!m.off])]);
+}
 // 手の反映やチャージの直後は、全マス到達でも必殺・やり直しの手を調べる。
 function autoCalc(checkRedo = false){
   const ready = G.preset && !G.rec && !noMove && !G.pending.length && !needLitPick()
@@ -850,9 +856,9 @@ async function doCalc(){
   CALC_BUSY = true; CALC_AGAIN = null; calcFailed = false;
   const started = performance.now();
   G.recN = 1;
-  const revision = calcRevision;
+  const revision = calcRevision, key0 = calcKey();
   let stale = false;
-  const moved = () => calcRevision !== revision;
+  const moved = () => calcRevision !== revision || calcKey() !== key0;
   const btn = document.getElementById('calcBtn');
   btn.disabled = true;
   btn.classList.add('busy');
@@ -991,9 +997,9 @@ function pickValue(idx, val, wasCrit, red){
     hit = { sk: ob.name, hitTemp: ob.temp, lit: !!ob.lit, cr: Math.round(ob.cr * 10000) / 10000,
             both: o.normal.includes(val) && o.crit.includes(val) };
   }
-  // 同じ打撃の選び直しは手直しとして記録する(会心率の集計で二重に数えない)。
-  if(prev) GameLog.ev('edit', { target: 'mass', mass: idx + 1, val });
-  else GameLog.ev('val', Object.assign({ mass: idx + 1, before: G.masses[idx].current, val, crit: !!wasCrit, red: !!red }, hit));
+  // 同じ打撃の選び直しは re を付ける。会心率の集計(tools/log-collector.gs)は、そのマスの前の値を外してから数える
+  const before = prev && ob ? ob.before : G.masses[idx].current;
+  GameLog.ev('val', Object.assign({ mass: idx + 1, before, val, crit: !!wasCrit, red: !!red }, hit, prev ? { re: true } : {}));
   // 打っていないマスの戻りは理想値と無関係なので、推定は更新しない
   if(ob && ob.rolls && !ob.modoriOnly) updatePost(idx, ob.before, ob.rolls, ob.cr, val, wasCrit, red ? ob.range : undefined);
   glintCell('board', idx, G.masses[idx].current, val);
@@ -1566,13 +1572,13 @@ function itemBtn(k, where){
     + `<span class="pk-name">${esc(p.name)}${where ? `<small class="pk-where">${esc(p.job)}鍛冶・${esc(p.grp)}</small>` : ''}</span>`
     + (rate ? `<span class="pk-rate">${rate}</span>` : '') + `<span class="pk-lv">職人Lv${p.craft}</span></button>`;
 }
-function itemList(ks, where){
-  const notes = [];
-  if(ks.some(k => typeof PRESETS[k].rate === 'number')) notes.push('約◯%=実戦の大成功率');
-  if(ks.some(k => typeof PRESETS[k].rate !== 'number' && typeof PRESETS[k].greedy === 'number'))
+function itemList(ks, where, noNote, noteKs){
+  const notes = [], nk = noteKs || ks;
+  if(nk.some(k => typeof PRESETS[k].rate === 'number')) notes.push('約◯%=実戦の大成功率');
+  if(nk.some(k => typeof PRESETS[k].rate !== 'number' && typeof PRESETS[k].greedy === 'number'))
     notes.push('◯%〜=先読みなしで測った値');
   return `<div class="pk-list">${ks.map(k => itemBtn(k, where)).join('')}</div>`
-    + (notes.length ? `<div class="pk-note">${notes.join(' / ')}(Lv80・光★3)</div>` : '');
+    + (notes.length && !noNote ? `<div class="pk-note">${notes.join(' / ')}(Lv80・光★3)</div>` : '');
 }
 function renderPicker(){
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1592,7 +1598,8 @@ function renderPicker(){
   if(PICK.grp) crumbs.push(`<span class="pk-crumb now">${esc(PICK.grp)}</span>`);
   document.getElementById('pkCrumbs').innerHTML = crumbs.join('<span class="pk-sep" aria-hidden="true"></span>');
   const recent = G.recent.some(k => k !== G.preset)
-    ? `<section class="pk-recent"><h3>最近</h3>${itemList(G.recent, true)}</section>` : '';
+    ? `<section class="pk-recent"><h3>最近</h3>${itemList(G.recent, true, !!PICK.grp)}</section>` : '';
+  // 下に商材の一覧が続く時は、注記は一覧の下の1つだけにする
   let h = '';
   if(!PICK.job){
     h += '<div class="pk-grid jobs">';
@@ -1612,7 +1619,7 @@ function renderPicker(){
     h += '</div>';
   }else{
     const ks = PICK_TREE.get(PICK.job).get(PICK.grp);
-    h = itemList(ks, false);
+    h = itemList(ks, false, false, recent ? ks.concat(G.recent) : ks);
   }
   document.getElementById('pkBody').innerHTML = recent + h;
 }

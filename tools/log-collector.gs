@@ -198,6 +198,8 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
     }
     if(st.t === 'undo' && st.hs) continue;                     // 必殺のチャージだけの取り消し(V5.81)。打撃は取り消していない
     if(st.t === 'undo'){ pend = []; cur = null; continue; }   // 取り消した手の値は数えない
+    // 同じ番に値を直した(テンキーの手直し・候補の選び直し re。V5.82): そのマスの前の値は誤りなので数えない
+    if((st.t === 'edit' && st.target === 'mass') || (st.t === 'val' && st.re)) pend = pend.filter(x => x.mass !== st.mass);
     if(st.t !== 'val' || st.red || st.amb) continue;
     let h;
     if(st.sk !== undefined && st.hitTemp !== undefined){        // 新しい版
@@ -213,7 +215,7 @@ function critHitsOf_(trait, level, hammer, star, steps, add, kotsu){
     // +400% と ねらい系の +600% が重なる時は 10倍(engine.js の CRIT_STACK。V5.80 から)
     const mult = 1 + (sit === '会心ターン' ? 4 : 0) + (sit === '点灯' ? 4 : 0) + (cls === 'ねらい系' ? 6 : 0)
                + (sit !== 'ふつう' && cls === 'ねらい系' ? -1 : 0);
-    pend.push({ sit, cls, crit: st.crit, base, cr: h.cr !== undefined ? h.cr : Math.min(1, base * mult),
+    pend.push({ mass: st.mass, sit, cls, crit: st.crit, base, cr: h.cr !== undefined ? h.cr : Math.min(1, base * mult),
                 both: h.both, isNew: h.cr !== undefined });
   }
   flush();
