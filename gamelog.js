@@ -43,6 +43,11 @@ function glogEnv(ua, touch){
   return { browser, os };
 }
 
+// 開き直しても、保存していた打ち始めの時刻を基準にする(古い iOS でも動くよう Array.prototype.at は使わない)。
+function glogElapsed(log){
+  return Math.max(0, Date.now() - Date.parse(log.started) || 0, (log.steps.length ? log.steps[log.steps.length - 1].ms : 0) || 0);
+}
+
 const GameLog = (function(){
   let cur = null;
   const rd = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
@@ -74,7 +79,8 @@ const GameLog = (function(){
   }
   function ev(type, data){
     if(!cur && type !== 'exec') return;      // 打ち始める前の操作は記録しない
-    ensure().steps.push(Object.assign({ t: type, at: snap() }, data || {}));
+    const log = ensure();
+    log.steps.push(Object.assign({ t: type, at: snap(), ms: glogElapsed(log) }, data || {}));
     wr(GLOG_CUR, cur);
   }
   function active(){ return !!cur; }

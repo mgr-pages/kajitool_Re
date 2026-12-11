@@ -39,7 +39,7 @@ const POW_SHORT = { weak: '弱', normal: '普', strong: '強', strongest: '最',
 let S = null;
 function defaultState(){
   return { v: 2, recipeId: null, recipeName: null, level: 80, needle: 'light', star: 3, kotsu: true,
-           gearSet: false, kotsuOf: {}, kotsuLast: true,
+           gearSet: false, kotsuOf: {}, kotsuLast: true, recent: [],
            g: null, phase: 'none', turnIn: null, rec: null, move: null, pend: [], obs: {}, undo: [], msg: null, regenIn: null };
 }
 function kotsuFor(id){ return typeof S.kotsuOf[id] === 'boolean' ? S.kotsuOf[id] : S.kotsuLast !== false; }
@@ -63,9 +63,12 @@ function save(){
 // 保存(または控え)を戻す。局面にレシピを付け直す(控えはそれぞれ自分のレシピの番号を持つ)
 function applyState(d){
   S = Object.assign(defaultState(), d);
+  S.recent = recentCraftItems(S.recent, id => recipeOf(id));
   const rec = recipeOf(S.recipeId);
   if(!rec){ S.g = null; S.phase = 'none'; S.undo = []; return; }
   S.recipeName = rec.name;
+  // 前の版の保存には最近の一覧が無い。今の品を最初の1つにして、次に切り替えた時から戻れるようにする
+  if(!Array.isArray(d && d.recent)) S.recent = [S.recipeId];
   if(S.g){
     S.g.recipe = rec;
     if(clearUnavailableHS(S.g)) S.rec = null;
@@ -114,7 +117,8 @@ const SewLog = (function(){
   }
   function ev(type, data){
     if(!cur && type !== 'move') return;      // 打ち始める前の操作は記録しない
-    ensure().steps.push(Object.assign({ t: type, at: snap() }, data || {}));
+    const log = ensure();
+    log.steps.push(Object.assign({ t: type, at: snap(), ms: glogElapsed(log) }, data || {}));
     wr(SEW_LOG_CUR, cur);
   }
   function active(){ return !!cur; }
@@ -604,6 +608,16 @@ function pushUndo(){
 function undoLast(silent){
   const u = S.undo.pop();
   if(!u) return;
+  if(u.hsCharge){
+    // 必殺のチャージの押し間違い。チャージだけを戻す
+    if(S.g){ S.g.hsCharged = false; S.rec = null; }
+    if(!silent) SewLog.ev('undo', { hs: true });
+    closeNum();
+    CALC_SEQ++; setBusy(false);
+    if(S.g && S.phase === 'move'){ calcRec(); return; }
+    renderAll(); save();
+    return;
+  }
   if(u.full){
     // レシピの切り替え・最初から・しあげた の前の状態(記録が始まる前だけ積む。withOutcome)
     closeNum();
@@ -692,7 +706,9 @@ function renderPicker(){
   if(PICK.band) cr.push('<span class="pk-sep" aria-hidden="true"></span>', `<span class="pk-crumb now">装備Lv${PICK.band[0]}〜${PICK.band[1]}</span>`);
   crumbs.innerHTML = cr.join('');
   if(!PICK.cat){
-    body.innerHTML = '<div class="pk-grid categories">' + CAT_ORDER.map(c => {
+    const recent = S.recent.some(id => id !== S.recipeId)
+      ? `<section class="pk-recent"><h3>最近</h3><div class="pk-list">${S.recent.map(id => recipeBtn(recipeOf(id))).join('')}</div></section>` : '';
+    body.innerHTML = recent + '<div class="pk-grid categories">' + CAT_ORDER.map(c => {
       const n = SEW_RECIPES.filter(r => r.category === c).length;
       return `<button class="pk-btn" onclick="PICK.cat='${c}';renderPicker()">${CAT_JA[c]}<small>${n}件</small></button>`;
     }).join('') + '</div>';
@@ -715,7 +731,11 @@ function chooseRecipe(id){
   closePicker();
   const r = recipeOf(id);
   if(!r || (S.g && id === S.recipeId)) return;
-  const go = gear => withOutcome(() => { if(gear) setGear(gear); newGameFor(r); });
+  const go = gear => withOutcome(() => {
+    if(gear) setGear(gear);
+    S.recent = [id, ...S.recent.filter(k => k !== id)].slice(0, 4);
+    newGameFor(r);
+  });
   if(S.gearSet) go(null); else openGear('始める', go);
 }
 
@@ -777,7 +797,7 @@ function renderHeader(){
   document.getElementById('v-focus').textContent = g ? g.focus - used : '—';
   const pw = !g ? '—' : S.phase === 'turn' ? (S.turnIn && S.turnIn.power ? SEW.POWER_JA[S.turnIn.power] : '？') : SEW.POWER_JA[g.power];
   document.getElementById('v-power').textContent = pw;
-  ['st-focus', 'st-power', 'hsBox'].forEach(id => {
+  ['st-focus', 'st-power'].forEach(id => {
     const stat = document.getElementById(id);
     stat.disabled = !g || inp;
     stat.classList.toggle('off', stat.disabled);
@@ -793,11 +813,15 @@ function renderHeader(){
   ko.disabled = !g; ko.value = S.kotsu ? '1' : '0';
   document.getElementById('resetBtn').disabled = !g || !boardTouched();
   document.getElementById('skAcc').style.display = g ? '' : 'none';
-  // 必殺: なし → (チャージが来たら選ぶ)チャージ → (使う)効果中。職人Lvが足りない時は欄を出さない
+  // チャージは1回だけ押せる。無我の境地の効果が続いている間も光らせる。
   const hsBox = document.getElementById('hsBox');
   hsBox.style.display = S.level >= SEW.SKILL.muga.lv ? '' : 'none';
-  document.getElementById('v-hs').textContent = g ? HS_LABEL[hsKey()] : '—';
-  hsBox.classList.toggle('on', !!g && (g.hsCharged || g.muga));
+  document.getElementById('v-hs').textContent = g ? 'チャージ' : '—';
+  const hsOn = !!g && (g.hsCharged || g.muga);
+  hsBox.disabled = !canChargeHS();
+  hsBox.classList.toggle('off', hsBox.disabled && !hsOn);
+  hsBox.classList.toggle('on', hsOn);
+  hsBox.setAttribute('aria-label', hsLabel(!!g, hsOn, !hsBox.disabled, !!g && g.hsUsed));
   // 札は今の状態だけを出す(精神統一の固定・虹布の特性のターン)。先の予告や、入力の画面で分かることは出さない
   const bd = [];
   if(g){
@@ -809,23 +833,17 @@ function renderHeader(){
   bx.innerHTML = bd.join('');
   bx.style.display = bd.length ? '' : 'none';
 }
-// 必殺の状態。欄を押すと選ぶ画面を開き、どの状態にも合わせられる(鍛冶の画面と同じ)。
-// 無我の境地は使った後ずっと効く(muga と hsUsed が両方立つ)ので、使用済みは無い
-const HS_LABEL = { none: 'なし', charged: 'チャージ', active: '効果中' };
-function hsKey(){ const g = S.g; return !g ? 'none' : g.muga ? 'active' : g.hsCharged ? 'charged' : 'none'; }
-function openHS(){
-  if(!S.g || S.phase === 'input') return;     // 結果の入力中は直せない(欄も押せない見た目。集中力・ぬいパワーと同じ)
-  const k = hsKey();
-  document.querySelectorAll('#hsModal .hs-opt').forEach(b => b.classList.toggle('cur', b.dataset.hs === k));
-  openCraftSheet('hsModal');
-}
-function closeHS(){ closeCraftSheet('hsModal'); }
-function setHS(k){
-  closeHS();
+function canChargeHS(){
   const g = S.g;
-  if(!g || !HS_LABEL[k] || k === hsKey()) return;
-  g.hsCharged = k === 'charged'; g.muga = k === 'active'; g.hsUsed = k === 'active';
-  SewLog.ev('hs', { state: k });
+  return !!g && S.phase !== 'input' && S.level >= SEW.SKILL.muga.lv && !g.hsCharged && !g.muga && !g.hsUsed;
+}
+function chargeHS(){
+  if(!canChargeHS()) return;
+  // 取り消すと、チャージだけを戻す(後で直した集中力・ぬいパワー・マスの値は残す。盤全体の控えにすると消えてしまう)
+  S.undo.push({ hsCharge: true });
+  if(S.undo.length > 30) S.undo.shift();
+  S.g.hsCharged = true;
+  SewLog.ev('hs', { state: 'charged' });
   afterEdit();
 }
 function renderBoard(){
@@ -1021,9 +1039,9 @@ function renderSkills(){
 // 画面下の主ボタン: 次にすべきことを1つだけ示す
 function syncPrimary(){
   const btn = document.getElementById('calcBtn');
-  if(btn.classList.contains('busy')) return;
   const ub = document.getElementById('undoBtn'), ob = document.getElementById('otherBtn');
   ub.style.display = S.undo.length ? '' : 'none';
+  if(btn.classList.contains('busy')) return;
   ob.style.display = S.g && S.phase === 'move' ? '' : 'none';
   let label = '', sub = '', run = null;
   if(!S.g){ label = 'レシピを選ぶ'; run = openPicker; }

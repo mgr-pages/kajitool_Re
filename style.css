@@ -50,11 +50,12 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
 /* 今は直せない欄(品を選ぶ前・結果の入力中など)。押せない見た目にして、押しても何も起きない(画面の決まり) */
 .stat.off{opacity:.45; pointer-events:none;}
 .stat.off .edit{visibility:hidden;}
-/* 必殺の状態。チャージ・効果中は目立たせる。値は折り返さない(3つの欄は同じ幅なので、文言は4字まで) */
+/* 必殺のボタン。チャージ済みの金色と、押せない見た目を重ねる */
 .stat.hs .val{font-size:14px; white-space:nowrap;}
 .stat.hs.on{border-color:var(--ember); background:#fbe3c8;}
 .stat.hs.on .val{color:var(--ember);}
-.stat.hs.used .val{color:var(--dim);}
+.stat.hs:disabled{cursor:default;}
+.stat.hs.on:disabled{opacity:1; pointer-events:none;}   /* チャージ中は光らせたまま押せなくする(薄くすると使用済みと見分けにくい) */
 @media (max-width: 359px){ .stat.hs .val{font-size:12px;} }   /* 幅320pxでも「チャージ」が欄に収まるように */
 .badges{display:flex; gap:4px 14px; margin-top:6px; flex-wrap:wrap;}
 /* 値の上に名前を置き、狭い幅でも3欄を並べる */
@@ -113,9 +114,8 @@ button,select,input:not([type=checkbox]),summary,.stat.tap{min-height:44px;}
 .cand.cur{border-color:var(--ember); color:var(--ember); box-shadow:inset 0 0 0 1px var(--ember);}
 /* 結果の選択(記録用) */
 .oc-row{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;}
-/* 必殺の状態の選択: 状態の名前の下に、どういう時に選ぶかを小さく出す */
-.hs-opt small{display:block; margin-top:4px; font-size:11px; font-weight:400; color:var(--dim); line-height:1.35;}
-.hs-opt.cur small{color:var(--ember);}
+.pad-masses:not([hidden]){display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin:0 auto 10px; max-width:220px;}
+.pad-masses .cand{padding:4px 8px; font-size:13px;}
 .cand-more{width:100%; background:transparent; border:1px dashed var(--line);
   color:var(--dim); border-radius:var(--corner); padding:10px; font-size:12.5px; margin:2px 0 10px;}
 /* ===== 推奨手順:各手の右に「ここまで打った」ボタン ===== */
@@ -522,8 +522,8 @@ table.sk .cst{text-align:right; font-weight:700;}
 #execPanel .exec{margin-bottom:8px;}
 
 :root{
-  --css-ver:"4aba2f54";
-  --workshop-art:url("woodland-workshops.webp?v=4aba2f54");
+  --css-ver:"650afe69";
+  --workshop-art:url("woodland-workshops.webp?v=650afe69");
 }
 body{background:transparent;}
 .ver{margin-top:12px; font-size:11px; color:var(--dim); text-align:right;}
@@ -639,15 +639,13 @@ button:disabled{cursor:default; box-shadow:none;}
 .pk-btn small{font-size:11px; font-weight:600; color:var(--dim);}
 .pk-btn:active, .pk-item:active, .pk-custom:active{background:var(--sunk);}
 .pk-list{display:flex; flex-direction:column; gap:6px;}
+.pk-recent{margin-bottom:14px;}
+.pk-recent h3{margin:0 0 6px; font-size:14px; color:var(--ember);}
 .pk-item{display:flex; align-items:center; gap:8px; text-align:left; width:100%;
   background:var(--panel); border:1px solid var(--line); color:var(--text);
   border-radius:var(--corner); padding:12px 14px; font-size:15px; font-weight:700; box-shadow:var(--raise);}
 .pk-item .pk-name{flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere;}   /* 長い名前は折り返す(幅360で切れていた) */
-.pk-item .pk-rates{display:flex; flex-direction:column; align-items:flex-end; line-height:1.25;}
 .pk-item .pk-rate{font-size:12px; color:var(--green); white-space:nowrap;}
-.pk-item .pk-rate.pending{color:var(--dim);}
-/* 貪欲(先読みなし)の参考値。目安より目立たせない */
-.pk-item .pk-ref{font-size:10.5px; font-weight:400; color:var(--dim); opacity:.8; white-space:nowrap;}
 .pk-item .pk-lv{font-size:11.5px; font-weight:600; color:var(--dim); white-space:nowrap;}
 .pk-btn.cur, .pk-item.cur, .pk-custom.cur{border-color:var(--ember); box-shadow:inset 0 0 0 1px var(--ember), var(--raise);}
 .pk-item.cur .pk-name, .pk-btn.cur{color:var(--ember);}
@@ -699,8 +697,8 @@ button:disabled{cursor:default; box-shadow:none;}
   border-radius:var(--frame); text-decoration:none; color:var(--text); border:1px solid var(--line);
   box-shadow:var(--shadow);}
 .craft:active{box-shadow:var(--raise);}
-.craft-kaji{background:url("bg-motif.svg?v=4aba2f54") 0 0 / 600px 600px repeat, #fff3e5;}
-.craft-sew{background:url("bg-motif-sew.svg?v=4aba2f54") 0 0 / 600px 600px repeat, #f5eefb;}
+.craft-kaji{background:url("bg-motif.svg?v=650afe69") 0 0 / 600px 600px repeat, #fff3e5;}
+.craft-sew{background:url("bg-motif-sew.svg?v=650afe69") 0 0 / 600px 600px repeat, #f5eefb;}
 .craft-ic{flex:0 0 64px; width:64px; height:64px; padding:12px; border-radius:50%;
   background:#f6dfc9; color:var(--ember);}
 .craft-sew .craft-ic{background:#e9ddf4; color:var(--sew);}
@@ -782,9 +780,9 @@ html:is(.pg-kaji,.pg-sew){
   min-height:100%;
   background:radial-gradient(ellipse at 50% 18%, #536b53, var(--room) 62%, var(--deep));
 }
-html.pg-kaji{--room-art:url("workshop-forge.webp?v=4aba2f54");}
+html.pg-kaji{--room-art:url("workshop-forge.webp?v=650afe69");}
 html.pg-sew{
-  --room-art:url("workshop-sewing.webp?v=4aba2f54");
+  --room-art:url("workshop-sewing.webp?v=650afe69");
   --bench:#4a385a; --bench-edge:#b39ac7; --plate:#ddc7e6;
 }
 :is(.pg-kaji,.pg-sew) .hdr{
@@ -954,8 +952,6 @@ html.pg-sew{
 
 .kaji-other-list,.kaji-other-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 .oth-targets{display:flex; flex-wrap:wrap; justify-content:center; gap:2px; margin:2px 0;}
-.hs-opt[data-hs="charged"]{border-color:#ab6a2b; background:#fde6ad;}
-.hs-opt[data-hs="active"]{border-color:#5a886a; background:#e3efcb;}
 
 @media (max-width:759px){
   .hdr{padding:6px 8px;}
