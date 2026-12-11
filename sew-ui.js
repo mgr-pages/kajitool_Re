@@ -67,6 +67,8 @@ function applyState(d){
   const rec = recipeOf(S.recipeId);
   if(!rec){ S.g = null; S.phase = 'none'; S.undo = []; return; }
   S.recipeName = rec.name;
+  // 前の版の保存には最近の一覧が無い。今の品を最初の1つにして、次に切り替えた時から戻れるようにする
+  if(!Array.isArray(d && d.recent)) S.recent = [S.recipeId];
   if(S.g){
     S.g.recipe = rec;
     if(clearUnavailableHS(S.g)) S.rec = null;

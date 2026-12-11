@@ -244,12 +244,18 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   console.log('鍛冶: 最近使った商材と率');
   await go('kaji.html', { kajiAdvisorStateV1: old });
   const recentKaji = await p.evaluate(() => PRESET_ORDER.filter(k => PRESETS[k].job === jobOf(G.preset) && k !== G.preset).slice(0, 5));
+  const oldPreset = await p.evaluate(() => G.preset);
+  await p.click('#s-preset');
+  await p.click('#pkCrumbs [data-nav=""]');
+  ok(await p.locator('.pk-recent').count() === 0, '今の商材だけなら最近を出さない');
+  await p.click('#pickModal .pad-close');
   for(const k of recentKaji){
     await pickKaji(k);
     if(k === recentKaji[0]){
       await p.click('#s-preset');
       await p.click('#pkCrumbs [data-nav=""]');
-      ok(await p.locator('.pk-recent').count() === 0, '今の商材だけなら最近を出さない');
+      ok((await p.locator('.pk-recent .pk-item').evaluateAll(els => els.map(el => el.dataset.key))).join() === [k, oldPreset].join(),
+        '前の版の保存から切り替えても、前の品に最近から戻れる');
     }
   }
   await p.reload();
@@ -517,6 +523,15 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   await p.click('#s-recipe');
   await p.click(rootSew);
   ok((await sewIds()).join() === [0, 3, 2, 1].map(i => recentSew[i].id).join(), '裁縫も最近から選ぶと先頭に移り、重複しない');
+  const sewOld = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem(SKEY)); delete d.recent; localStorage.setItem(SKEY, JSON.stringify(d)); return d.recipeId; });
+  await p.reload();
+  const sewNext = recentSew[1];
+  await p.click('#s-recipe');
+  await p.fill('#pkSearch', sewNext.name);
+  await p.click(`.pk-item[onclick="chooseRecipe(${sewNext.id})"]`);
+  await p.click('#s-recipe');
+  await p.click(rootSew);
+  ok((await sewIds()).join() === [sewNext.id, sewOld].join(), '裁縫も前の版の保存から切り替えると、前のレシピに最近から戻れる');
 
   /* ===== 裁縫: 前の版の保存 ===== */
   console.log('裁縫: 前の版の保存');

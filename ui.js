@@ -1463,6 +1463,8 @@ function applyState(s){
                && Array.isArray(s.masses) && (s.masses.length === 6 || s.masses.length === 8);
   if(!okBoard){ clearBoard(); document.getElementById('zoneEdit').style.display = 'none'; return; }
   G.preset = s.preset;
+  // 前の版の保存には最近の一覧が無い。今の品を最初の1つにして、次に切り替えた時から戻れるようにする
+  if(!Array.isArray(s.recent) && PRESETS[s.preset]) G.recent = [s.preset];
   G.trait = s.trait || (PRESETS[s.preset] && PRESETS[s.preset].trait) || 'shuchu';
   if(!G.levels[jobOf(G.preset)]) G.levels[jobOf(G.preset)] = G.level;   // 盤があるのにレベルが無い保存(壊れた旧保存)
   G.level = G.levels[jobOf(G.preset)];
