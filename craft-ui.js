@@ -67,7 +67,7 @@ function paintCraftRec(el, html, key = null){
   const prev = craftRecCards.get(el);
   if(prev && prev.html === html && prev.key === key) return;
   el.innerHTML = html;
-  if(key !== null && (!prev || prev.key !== key)) el.firstElementChild.classList.add('rec-enter');
+  if(key !== null && (!prev || prev.key !== key) && el.firstElementChild) el.firstElementChild.classList.add('rec-enter');
   craftRecCards.set(el, { html, key });
 }
 

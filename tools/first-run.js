@@ -242,6 +242,20 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
       && hits.every(i => document.querySelector(`#board .cell[data-cell-index="${i}"]`).classList.contains('need'));
   }, { target, before: otherBefore }), '上下打ちの2マス・温度・集中力が盤に反映される');
   ok((await txt('#calcBtn .btn-main')) === '結果を入力', '主ボタンが「結果を入力」になる');
+  // 結果を入れ終わるまで、打った手と当てたマスを値の画面・札・盤に残す(覚えておかなくてよい)
+  const hitTxt = await p.evaluate(t => `マス${t + 1}・マス${t + 3}`, target);
+  ok((await txt('#padMove b')) === '上下打ち' && (await txt('#padMove span')) === hitTxt, '値の画面の見出しの下に、打った手と当てたマスが出る');
+  await p.evaluate(() => closePad());
+  ok((await txt('#rec .rec-was')) === '打った' && (await txt('#rec .rec-skill')) === '上下打ち' && (await txt('#rec .rec-stats')) === hitTxt,
+     '値の画面を閉じても、札に「打った 上下打ち」と当てたマスが残る');
+  await p.evaluate(t => { openPad('mass', t); }, target);
+  await p.locator('#padCand .cand').first().click(); await p.waitForTimeout(150);
+  await p.evaluate(() => closePad());
+  ok(await p.evaluate(t => document.querySelector(`#board .cell[data-cell-index="${t}"] .tag`).textContent === '打った'
+      && document.querySelector(`#board .cell[data-cell-index="${t + 2}"] .tag`).textContent === '入力', target),
+     '1マス目を入れた後も、盤に「打った」の印が残り、残りのマスは「入力」');
+  await p.reload(); await p.waitForTimeout(400);
+  ok((await txt('#rec .rec-skill')) === '上下打ち', '開き直しても、打った手が札に残る');
 
   /* ===== 鍛冶: 前の版の保存 ===== */
   console.log('鍛冶: 前の版の保存');
@@ -722,6 +736,40 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
   ok((await txt('#numTitle')).startsWith('マス2') && await p.evaluate(() => S.g.glow === 0 && NUM && NUM.i === 1),
      '値の画面でマスを切り替えると、点灯は変えずにそのマスの値を直せる');
   await p.evaluate(() => closeNum());
+  // 光ったマスの押し間違いは、手を使うまで「光らなかった」にも直せる
+  const noGlow = p.locator('#inputPanel button').filter({ hasText: /^光らなかった$/ });
+  ok(await noGlow.count() === 1, '点灯を選んだ後も、手を使うまでは「光らなかった」が出る');
+  await noGlow.click();
+  await p.waitForFunction(() => !!S.rec);
+  ok(await p.evaluate(() => S.g.glow === -1 && S.turnIn.glow === -1), '「光らなかった」に直すと、点灯なしで計算し直す');
+
+  // 縫う手を使った後は、札に「使った」と手・縫ったマスを残し、「ここ」は出さない。入れたマスを開き直しても手の倍率で候補を出す
+  await p.evaluate(() => {
+    S.level = 80;
+    newGameFor(SEW_RECIPES.find(r => r.cloth === 'normal' && r.cells.length >= 6));
+    S.turnIn.power = 'normal'; S.turnIn.shiftCrit = false;
+    maybeStartTurn(true);
+  });
+  await p.waitForFunction(() => S.phase === 'move' && !!S.rec);
+  const multiSk = await p.evaluate(() => Object.keys(SEW.SKILL).find(k => SEW.SKILL[k].kind === 'sew' && SEW.SKILL[k].target
+    && SEW.targetsOf(S.g, SEW.SKILL[k], { r: 1, c: 1 }).length >= 2 && SEW.targetsOf(S.g, SEW.SKILL[k], { r: 1, c: 1 }).some(([, m]) => m !== 1)));
+  ok(!!multiSk, '倍率が1でないマスを含む、2マス以上を縫う手がある');
+  await p.evaluate(k => { useMove({ skill: k, anchor: { r: 1, c: 1 } }); }, multiSk);
+  await p.waitForFunction(() => S.phase === 'input');
+  const used = await p.evaluate(k => ({ name: SEW.SKILL[k].name, where: [...new Set(SEW.targetsOf(S.g, SEW.SKILL[k], { r: 1, c: 1 }).map(([i]) => i))].sort((a, b) => a - b).map(i => 'マス' + (i + 1)).join('・') }), multiSk);
+  ok((await txt('#numMove b')) === used.name && (await txt('#numMove span')) === used.where, '裁縫の値の画面にも、使った手と縫ったマスが出る');
+  await p.evaluate(() => closeNum());
+  ok((await txt('#rec .rec-was')) === '使った' && (await txt('#rec .rec-skill')) === used.name && (await txt('#rec .rec-stats')) === used.where
+     && await p.evaluate(() => !document.querySelector('#sboard .scell.anchor')), '値の画面を閉じても札に「使った」と縫ったマスが残り、「ここ」は出ない');
+  const firstCell = await p.evaluate(() => S.pend.find(x => x.mul !== 1)?.i ?? S.pend[0].i);
+  const candsOf = i => p.evaluate(i => candidatesFor(i).map(g => g.vals.join(',')).join('|'), i);
+  const candBefore = await candsOf(firstCell);
+  await p.evaluate(i => { openCell(i); }, firstCell);
+  await p.locator('#numCand .cand').first().click();
+  if(await p.evaluate(() => S.phase === 'input')){
+    ok(await candsOf(firstCell) === candBefore, '入れたマスを開き直しても、手の倍率で同じ候補が出る');
+  }
+  await p.evaluate(() => { closeNum(); });
 
   const startMidare = async regen => {
     await p.evaluate(regen => {
