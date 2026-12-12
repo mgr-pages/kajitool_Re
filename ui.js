@@ -168,12 +168,15 @@ function traitNote(){
 function renderBoard(){
   const mdr = modoriHint();                  // 推奨手の後に戻りで減りそうなマス
   const el = document.getElementById('board');
-  const hiTg = G.rec ? G.rec.tg : [];
+  // 結果の入力待ちの間は、打ったマスに印を残し、ゲージも打った手の伸び幅で描く(推奨手は消えているため)
+  const done = lastExecParts();
+  const hiTg = G.rec ? G.rec.tg : done ? done.tg : [];
   const pick = litPickMode();
   // バーの基準技:推奨手が出ていればその技の伸び幅を表示する。
   // まだ計算していない(または温度操作が推奨された)場合は「たたく」を既定とする。
+  // 入力待ちの間は温度が変わっているので、打った時に控えた見込み(打つ前の値と伸び幅)から、打った結果のありうる範囲を描く
   const skill = (G.rec && G.rec.sk && G.rec.sk.key) ? G.rec.sk
-              : SKILLS.find(s=>s.id==='tataku');
+              : done ? null : SKILLS.find(s=>s.id==='tataku');
   let html = '';
   // 使わないマスは出さない(利用者の指示)。段・列が丸ごと使われていなければ詰め、
   // 1マスだけ空く所は見えない空白にして、ほかのマスの上下左右の並び(技の形)は崩さない。
@@ -196,6 +199,12 @@ function renderBoard(){
         continue;
       }
       const mk = markersFor(m, skill, i);
+      const ob = done && done.tg.includes(i) && G.obs && G.obs[i];
+      if(ob && Array.isArray(ob.rolls) && ob.rolls.length && typeof ob.before === 'number'){
+        const sc = barScaleMax(), pc = v => Math.max(0, Math.min(100, v / sc * 100)), r = ob.rolls;
+        mk.blue = [pc(ob.before + r[0]), pc(ob.before + r[r.length - 1])];
+        mk.red = [pc(ob.before + 2 * r[0]), pc(ob.before + 2 * r[r.length - 1])];
+      }
       const flip = (col===0);
       const st = m.off ? ''
                : m.current > m.zoneHigh ? 'over'
@@ -213,7 +222,7 @@ function renderBoard(){
       // マスの札(入力・対象・戻り・点灯)。点灯マスを叩く手のように重なることがあるので、並べて全部出す
       // (前は CSS で1つだけ出していたため、点灯マスでは「対象」「入力」が「点灯」に隠れていた)
       const tags = m.off ? '' :
-          (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) ? '<span class="tag">対象</span>' : '')
+          (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) && (!done || done.sure.has(i)) ? `<span class="tag">${done ? '打った' : '対象'}</span>` : '')
         + (mdr?.has(i) || (G.pending.includes(i) && observationFor(i)?.modori) || G.modoriIn?.includes(i) ? '<span class="tag mdr">戻り</span>' : '')
         + (litMassIndex === i ? '<span class="tag lit">点灯</span>' : '');
       const barBlock = m.off ? `<div class="bar-wrap ${flip?'left':'right'}"></div>` :
@@ -362,6 +371,47 @@ function renderSkills(){
   const note = document.getElementById('skNote'); if(note) note.innerHTML = traitNote();
 }
 
+// 最後に反映した手の並び(結果の入力待ちの間だけ)。古い保存で手の番号(ex)が無ければ、控えの位置か最後の1手を使う
+function lastExec(){
+  if(!G.pending.length || !G.hist.length) return null;
+  const last = G.hist[G.hist.length - 1];
+  if(last.ex !== undefined) return G.hist.filter(h => h.ex === last.ex);
+  const from = G.undoSnap && typeof G.undoSnap.histLen === 'number' && G.undoSnap.histLen < G.hist.length ? G.undoSnap.histLen : G.hist.length - 1;
+  return G.hist.slice(from);
+}
+// 打った手の名前(同じ手が続けば ×回数)と、当てたマス
+function lastExecParts(){
+  const steps = lastExec();
+  if(!steps) return null;
+  // 同じ手を同じマスに続けた時だけ ×回数にまとめる。手ごとに当てたマスを持つ(まとめて反映した時に、どの手をどこに打ったかが分かるように)
+  const groups = [];
+  steps.forEach((st, k) => {
+    const t = groups[groups.length - 1], key = st.tg.join(',');
+    if(t && t.name === st.name && t.key === key) t.n++;
+    else groups.push({ name: st.name, key, tg: st.tg.slice(), n: 1, lit: k === 0 ? st.lit : null });
+  });
+  const isRandom = name => { const sk = skillByName(name); return !!(sk && sk.random); };
+  const whereOf = g => !g.tg.length ? ''
+    : isRandom(g.name) ? `マス${g.tg.map(i => i + 1).join('・')}のどこかにランダムで4回`
+    : g.tg.map(i => 'マス' + (i + 1) + (i === g.lit ? '(点灯)' : '')).join('・');
+  const label = g => g.name + (g.n > 1 ? ` ×${g.n}` : '');
+  const tg = [...new Set(steps.flatMap(st => st.tg))].sort((a, b) => a - b);
+  const random = steps.some(st => isRandom(st.name));
+  const aimed = groups.filter(g => g.tg.length);
+  // マスに当てた手が1つなら「マス1・マス3」、2つ以上なら手ごとに「たたく マス2」「たたく強 マス1」
+  const where = aimed.length === 1 ? [whereOf(aimed[0])] : aimed.map(g => `${label(g)} ${whereOf(g)}`);
+  // 当たったと分かるマス(みだれ打ちは当たったか分からないので入れない)
+  const sure = new Set(steps.filter(st => !isRandom(st.name)).flatMap(st => st.tg));
+  return { names: groups.map(label).join(' → '), tg, random, sure, where };
+}
+function lastExecHtml(){
+  const x = lastExecParts();
+  if(!x) return '';
+  return `<div class="rec-main rec-done"><span class="rec-was">打った</span>
+      <div class="rec-skill">${x.names}</div>
+      ${x.where.length ? `<div class="rec-stats">${x.where.map(w => `<span>${w}</span>`).join('')}</div>` : ''}
+    </div>`;
+}
 function redoLine(r){
   if(!r.redo || typeof r.er !== 'number') return '';
   const pc = x => Math.round(x * 100) + '%';
@@ -398,7 +448,9 @@ function recCount(){ return (G.rec && G.recN > 1 && G.plan.length >= G.recN) ? G
 
 function renderRec(){
   const el = document.getElementById('rec');
-  if(G.pending.length){ paintCraftRec(el, ''); return; }
+  // 結果を入れ終わるまでは、反映した手(何を・どこに・何回)を「打った」の札で残す。
+  // ゲームとアプリを行き来する間に、打つ手や当てたマスを覚えておかなくてよいように(利用者 2026-12-12)
+  if(G.pending.length){ paintCraftRec(el, lastExecHtml(), 'done:' + G.hist.length); return; }
   if(!G.rec){
     // 案内の文は出さない(画面の決まり)。ゲームと違う時に直せることは、温度・集中力の欄の ✎ と盤のマスで分かる
     paintCraftRec(el, G.msg ? '<div class="rec-empty">' + G.msg + '</div>' : '');
@@ -614,8 +666,10 @@ function applySteps(steps){
     // 盤全体の控え(商材の切り替え・最初から の前)に戻すと、始まった記録が別の盤に混ざる
     prev: G.undoSnap && G.undoSnap.hsCharge ? { hsCharge: true, prev: null } : null };
   G.corrected = [];
+  // ex: 何回目の反映か。結果を入れ終わるまで、最後に反映した手を札・盤・値の画面に残すのに使う(lastExec)
+  const ex = (G.hist.length ? G.hist[G.hist.length - 1].ex || 0 : 0) + 1;
   steps.forEach((st, k) => G.hist.push({name:st.name, tg:st.tg.slice(), tempAfter:st.tempAfter,
-                                        lit: k === 0 ? litNow : null}));
+                                        lit: k === 0 ? litNow : null, ex}));
   const rec = G.rec;
   const recTg = rec ? rec.tg.map(i => i + 1) : null;
   const same = !!rec && rec.sk.name === steps[0].name && rec.tg.length === steps[0].tg.length
@@ -1047,6 +1101,10 @@ function openPad(kind, idx){
     title='残り集中力';
   }
   document.getElementById('padTitle').textContent=title;
+  // 結果の入力待ちの間は、見出しの下に打った手と当てたマスを出す(値の画面が札を隠しても、何を打ったかが分かるように)
+  const pm = document.getElementById('padMove'), dx = kind === 'mass' && G.pending.length ? lastExecParts() : null;
+  pm.hidden = !dx;
+  pm.innerHTML = dx ? `<b>${dx.names}</b>${dx.where.map(w => `<span>${w}</span>`).join('')}` : '';
   const cells = document.getElementById('padMasses');
   // 点灯を選び直せる番だけ、値の入力画面に盤と同じ並びでマスを出す。
   cells.hidden = kind !== 'mass' || litMassIndex === null || !litPickMode();

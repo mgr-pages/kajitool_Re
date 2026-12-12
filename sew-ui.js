@@ -399,7 +399,9 @@ function finishMove(){
 let NUM = null;    // { kind: 'cell'|'focus'|'regen', i, buf, neg }
 function candidatesFor(i){
   const g = S.g, r = rem(i), cm = (g.shitsuke[i] ? 2 : 1) * (g.glow === i ? SEW.P.glowMul : 1);
-  const p = S.pend.find(x => x.i === i);
+  // 入れたマスは S.pend から外れるので、開き直した時は手と起点から倍率を求め直す(1倍で候補を作らないように)
+  const p = S.pend.find(x => x.i === i) || (S.phase === 'input' && S.move && S.move.anchor && SEW.SKILL[S.move.skill]?.target
+    ? SEW.targetsOf(g, SEW.SKILL[S.move.skill], S.move.anchor).map(([j, mul]) => ({ i: j, mul })).find(x => x.i === i) : null);
   const groups = [];
   const add = (label, cls, vals) => { const u = [...new Set(vals)].sort((a, b) => b - a); if(u.length) groups.push({ label, cls, vals: u }); };
   if(S.phase === 'input' && S.move){
@@ -426,6 +428,11 @@ function candidatesFor(i){
 }
 // 光布の点灯を選び直せる間は、光れるマスを盤で押すと点灯の選び直しになる。そのマスの値は、
 // 値の入力画面に盤と同じ並びで出すマスから切り替えて直す(鍛冶の点灯の番と同じ)
+function renderNumMove(on){
+  const el = document.getElementById('numMove'), x = on ? usedMoveParts() : null;
+  el.hidden = !x;
+  el.innerHTML = x ? `<b>${x.name}</b>${x.where ? `<span>${x.where}</span>` : ''}` : '';
+}
 function renderNumCells(i){
   const el = document.getElementById('numCells'), g = S.g;
   el.hidden = i === undefined || !g || !canRepickGlow();
@@ -444,6 +451,7 @@ function openCell(i){
   NUM = { kind: 'cell', i, buf: '', neg: false };
   const groups = candidatesFor(i);
   document.getElementById('numTitle').textContent = `${cellName(i)}(目標 ${S.g.base[i]})`;
+  renderNumMove(true);
   renderNumCells(i);
   const box = document.getElementById('numCand');
   if(groups.length){
@@ -460,6 +468,7 @@ function openNum(kind){
   if(!S.g || (kind === 'focus' && S.phase === 'input')) return;   // 結果の入力中の集中力は直せない(renderHeader)
   NUM = { kind, buf: '', neg: false };
   document.getElementById('numTitle').textContent = kind === 'focus' ? '残り集中力' : '';
+  renderNumMove(false);
   renderNumCells();
   const box = document.getElementById('numCand');
   if(kind === 'focus' && S.level >= SEW.P.recover.lv && !S.g.recoverUsed){
@@ -594,6 +603,7 @@ function openRegen(i){
   NUM = { kind: 'regen', i, buf: '', neg: false };
   const g = S.g, vals = regenValues(i);
   document.getElementById('numTitle').textContent = `${cellName(i)}(目標 ${g.base[i]})`;
+  renderNumMove(true);
   renderNumCells();
   const box = document.getElementById('numCand');
   box.innerHTML = `<div class="cand-grp"><span class="cand-h n">再生の後</span><div class="cand-row">`
@@ -918,11 +928,13 @@ function renderBoard(){
   const tg = new Set(), pend = new Set(rgWait ? [] : S.pend.map(p => p.i));
   let anchor = -1;
   const m = S.phase === 'input' ? S.move : S.rec;
-  if(m && !m.finish && m.skill && !rgWait){
+  // 縫ったマスの枠は、結果を入れる間も戻ったマスを選ぶ間も残す(どこを縫ったかを覚えておかなくてよいように)。
+  // 「ここ」(ゲームで選ぶ起点)は手を使う前だけ
+  if(m && !m.finish && m.skill){
     const sk = SEW.SKILL[m.skill];
     if(sk.target && m.anchor){
       for(const [i] of SEW.targetsOf(g, sk, m.anchor)) tg.add(i);
-      anchor = anchorCell(g, sk, m.anchor);
+      if(S.phase !== 'input') anchor = anchorCell(g, sk, m.anchor);
     }
   }
   // 盤のマスを選ぶ時(ターンの始めの光ったマス・再生したマス、手を使った直後の再生したマス)は、選べるマスだけを押せるようにする
@@ -1040,12 +1052,29 @@ function moveText(m){
   }
   return sk.name;
 }
+// 結果を入れる間に残す、使った手の名前と縫ったマス(札と値の画面)
+function usedMoveParts(){
+  const m = S.phase === 'input' && S.move, g = S.g;
+  if(!m || m.finish || !m.skill || !g) return null;
+  const sk = SEW.SKILL[m.skill];
+  let cells = [];
+  if(sk.target && m.anchor) cells = SEW.targetsOf(g, sk, m.anchor).map(([i]) => i);
+  else if(sk.kind === 'hogushi' && m.anchor) cells = [g.cellAt[m.anchor.r * 8 + m.anchor.c]];
+  cells = [...new Set(cells.filter(i => i !== undefined))].sort((a, b) => a - b);
+  return { name: sk.name, where: cells.map(cellName).join('・') };
+}
+function usedMoveHtml(){
+  const x = usedMoveParts();
+  if(!x) return '';
+  return `<div class="rec-main rec-done"><span class="rec-was">使った</span><div class="rec-skill">${x.name}</div>`
+    + (x.where ? `<div class="rec-stats"><span>${x.where}</span></div>` : '') + '</div>';
+}
 function renderRec(){
   const el = document.getElementById('rec');
   const g = S.g;
   if(!g){ paintCraftRec(el, ''); return; }        // レシピを選ぶことは主ボタン(「レシピを選ぶ」)で分かる
   if(S.phase === 'turn'){ paintCraftRec(el, ''); return; }        // ターンの始めの入力は、下の欄と主ボタンで分かる
-  if(S.phase === 'input'){ paintCraftRec(el, `<div class="rec-main"><div class="rec-skill">${moveText(S.move)}</div></div>`); return; }
+  if(S.phase === 'input'){ paintCraftRec(el, usedMoveHtml(), 'used:' + JSON.stringify(S.move)); return; }
   if(!S.rec){ paintCraftRec(el, ''); return; }
   const m = S.rec, sk = m.finish ? null : SEW.SKILL[m.skill];
   const cost = sk ? SEW.costOf(g, sk) : 0;
@@ -1071,6 +1100,10 @@ function renderInput(){
     if(t.needGlow && t.glow === null){
       parts.push(`<div class="inp"><div class="row"><button onclick="setGlow(-1)">光らなかった</button></div></div>`);
     }
+  }
+  // 点灯を選んだ後も、その番の手を使うまでは「光らなかった」に直せる(光ったマスの押し間違い)
+  if(canRepickGlow() && S.turnIn.glow !== -1){
+    parts.push(`<div class="inp"><div class="row"><button onclick="setGlow(-1)">光らなかった</button></div></div>`);
   }
   if(regenWait()){
     parts.push(`<div class="inp"><div class="row"><button onclick="noRegen()">戻らなかった</button></div></div>`);
