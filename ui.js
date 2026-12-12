@@ -222,7 +222,7 @@ function renderBoard(){
       // マスの札(入力・対象・戻り・点灯)。点灯マスを叩く手のように重なることがあるので、並べて全部出す
       // (前は CSS で1つだけ出していたため、点灯マスでは「対象」「入力」が「点灯」に隠れていた)
       const tags = m.off ? '' :
-          (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) ? `<span class="tag">${done ? '打った' : '対象'}</span>` : '')
+          (G.pending.includes(i) ? '<span class="tag">入力</span>' : hiTg.includes(i) && (!done || done.sure.has(i)) ? `<span class="tag">${done ? '打った' : '対象'}</span>` : '')
         + (mdr?.has(i) || (G.pending.includes(i) && observationFor(i)?.modori) || G.modoriIn?.includes(i) ? '<span class="tag mdr">戻り</span>' : '')
         + (litMassIndex === i ? '<span class="tag lit">点灯</span>' : '');
       const barBlock = m.off ? `<div class="bar-wrap ${flip?'left':'right'}"></div>` :
@@ -383,21 +383,33 @@ function lastExec(){
 function lastExecParts(){
   const steps = lastExec();
   if(!steps) return null;
-  const names = [];
-  steps.forEach(st => { const t = names[names.length - 1]; if(t && t.name === st.name) t.n++; else names.push({ name: st.name, n: 1 }); });
+  // 同じ手を同じマスに続けた時だけ ×回数にまとめる。手ごとに当てたマスを持つ(まとめて反映した時に、どの手をどこに打ったかが分かるように)
+  const groups = [];
+  steps.forEach((st, k) => {
+    const t = groups[groups.length - 1], key = st.tg.join(',');
+    if(t && t.name === st.name && t.key === key) t.n++;
+    else groups.push({ name: st.name, key, tg: st.tg.slice(), n: 1, lit: k === 0 ? st.lit : null });
+  });
+  const isRandom = name => { const sk = skillByName(name); return !!(sk && sk.random); };
+  const whereOf = g => !g.tg.length ? ''
+    : isRandom(g.name) ? `マス${g.tg.map(i => i + 1).join('・')}のどこかにランダムで4回`
+    : g.tg.map(i => 'マス' + (i + 1) + (i === g.lit ? '(点灯)' : '')).join('・');
+  const label = g => g.name + (g.n > 1 ? ` ×${g.n}` : '');
   const tg = [...new Set(steps.flatMap(st => st.tg))].sort((a, b) => a - b);
-  const random = steps.some(st => { const sk = skillByName(st.name); return sk && sk.random; });
-  const lit = steps[0].lit;
-  return { names: names.map(t => t.name + (t.n > 1 ? ` ×${t.n}` : '')).join(' → '), tg, random, lit,
-           where: tg.length ? (random ? `マス${tg.map(i => i + 1).join('・')}のどこかにランダムで4回`
-                                      : tg.map(i => 'マス' + (i + 1) + (i === lit ? '(点灯)' : '')).join('・')) : '' };
+  const random = steps.some(st => isRandom(st.name));
+  const aimed = groups.filter(g => g.tg.length);
+  // マスに当てた手が1つなら「マス1・マス3」、2つ以上なら手ごとに「たたく マス2」「たたく強 マス1」
+  const where = aimed.length === 1 ? [whereOf(aimed[0])] : aimed.map(g => `${label(g)} ${whereOf(g)}`);
+  // 当たったと分かるマス(みだれ打ちは当たったか分からないので入れない)
+  const sure = new Set(steps.filter(st => !isRandom(st.name)).flatMap(st => st.tg));
+  return { names: groups.map(label).join(' → '), tg, random, sure, where };
 }
 function lastExecHtml(){
   const x = lastExecParts();
   if(!x) return '';
   return `<div class="rec-main rec-done"><span class="rec-was">打った</span>
       <div class="rec-skill">${x.names}</div>
-      ${x.where ? `<div class="rec-stats"><span>${x.where}</span></div>` : ''}
+      ${x.where.length ? `<div class="rec-stats">${x.where.map(w => `<span>${w}</span>`).join('')}</div>` : ''}
     </div>`;
 }
 function redoLine(r){
@@ -1092,7 +1104,7 @@ function openPad(kind, idx){
   // 結果の入力待ちの間は、見出しの下に打った手と当てたマスを出す(値の画面が札を隠しても、何を打ったかが分かるように)
   const pm = document.getElementById('padMove'), dx = kind === 'mass' && G.pending.length ? lastExecParts() : null;
   pm.hidden = !dx;
-  pm.innerHTML = dx ? `<b>${dx.names}</b>${dx.where ? `<span>${dx.where}</span>` : ''}` : '';
+  pm.innerHTML = dx ? `<b>${dx.names}</b>${dx.where.map(w => `<span>${w}</span>`).join('')}` : '';
   const cells = document.getElementById('padMasses');
   // 点灯を選び直せる番だけ、値の入力画面に盤と同じ並びでマスを出す。
   cells.hidden = kind !== 'mass' || litMassIndex === null || !litPickMode();

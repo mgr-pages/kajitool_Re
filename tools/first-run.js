@@ -256,6 +256,12 @@ function ok(cond, msg){ console.log((cond ? '  ok   ' : '  NG   ') + msg); if(!c
      '1マス目を入れた後も、盤に「打った」の印が残り、残りのマスは「入力」');
   await p.reload(); await p.waitForTimeout(400);
   ok((await txt('#rec .rec-skill')) === '上下打ち', '開き直しても、打った手が札に残る');
+  ok(await p.evaluate(() => {
+    const h = G.hist, pd = G.pending, at = (steps, fn) => { G.hist = h.concat(steps.map(st => Object.assign({ tempAfter: 900, lit: null, ex: 999 }, st))); G.pending = [0]; const r = fn(lastExecParts()); G.hist = h; G.pending = pd; return r; };
+    return at([{ name: 'たたく', tg: [1] }, { name: 'たたく', tg: [0] }], x => x.names === 'たたく → たたく' && x.where.join('|') === 'たたく マス2|たたく マス1')
+      && at([{ name: '火力上げ', tg: [] }, { name: '火力上げ', tg: [] }, { name: 'たたく', tg: [0] }], x => x.names === '火力上げ ×2 → たたく' && x.where.join('|') === 'マス1')
+      && at([{ name: 'みだれ打ち', tg: [0, 1, 2, 3] }], x => x.sure.size === 0 && x.where[0].endsWith('のどこかにランダムで4回'));
+  }), 'まとめて反映した手は手ごとに当てたマスを出し、みだれ打ちのマスは「打った」にしない');
 
   /* ===== 鍛冶: 前の版の保存 ===== */
   console.log('鍛冶: 前の版の保存');
